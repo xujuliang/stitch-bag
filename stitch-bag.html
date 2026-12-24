@@ -1,0 +1,3999 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>缝囊 · 六场冒险</title>
+<style>
+:root{
+  --indigo:#1a3941;
+  --deep:#10272e;
+  --cloth:#f6e7c8;
+  --thread:#be442d;
+  --silk:#ff603b;
+  --brush:"STKaiti","KaiTi","Kaiti SC","Noto Serif SC",serif;
+  --font:"Noto Serif SC","Source Han Serif SC","Songti SC","STZhongsong","SimSun",serif;
+  --size:64px;
+  --t-place:120ms;
+  --t-stitch:240ms;
+  --t-hit:160ms;
+  --t-drop:200ms;
+  --t-strike:260ms;
+  --t-lunge:240ms;
+  --t-float:650ms;
+}
+*{box-sizing:border-box}
+html{background:var(--indigo)}
+body{
+  margin:0;
+  min-height:100vh;
+  background:var(--indigo);
+  color:var(--cloth);
+  font:500 14px/1.7 var(--font);
+  -webkit-tap-highlight-color:transparent;
+  -webkit-font-smoothing:antialiased;
+}
+/* 纸面与布面的细微颗粒 */
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:50;
+  pointer-events:none;
+  opacity:.16;
+  mix-blend-mode:overlay;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+button{font:inherit;color:inherit;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+::selection{background:var(--thread);color:var(--cloth)}
+button:focus-visible{outline:2px solid var(--cloth);outline-offset:2px}
+
+/* 山行记 · 桌面整幅套印，题字留在山脊上方 */
+.backdrop{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.backdrop svg{width:100%;height:100%;display:block}
+.book-mark{position:fixed;left:12%;top:7%;color:#142f37;transform:rotate(-5deg);display:flex;flex-direction:row-reverse;align-items:flex-end;pointer-events:none}
+.book-mark strong{writing-mode:vertical-rl;font:normal clamp(76px, min(9vw,13vh),142px)/1 STXingkai,KaiTi,serif;letter-spacing:-.12em}
+.book-mark span{writing-mode:vertical-rl;color:#ffeecb;background:#ab3924;outline:1px solid #ab3924;outline-offset:2px;letter-spacing:3px;padding:5px 2px 2px;font:700 15px/1.12 KaiTi,serif;transform:rotate(7deg) translateY(-6px)}
+@media(max-width:760px){.book-mark{display:none}}
+@media(max-width:420px){.backdrop{display:none}}
+/* ── 主列：360px 竖屏优先 ───────────────────────────── */
+.game{
+  position:relative;z-index:2;
+  width:360px;margin:0 auto;padding:14px 0 22px;
+  display:flex;flex-direction:column;gap:8px;
+}
+
+/* ── 信息区 48px ───────────────────────────────────── */
+.info{width:342px;height:48px;margin:0 auto;display:flex;align-items:center;gap:8px}
+.turn{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;
+  min-width:96px;height:30px;padding:0 14px;
+  background:var(--cloth);color:var(--deep);
+  font:900 15px/1 var(--font);letter-spacing:1px;white-space:nowrap;
+  outline:1px dashed rgba(20,39,66,.45);outline-offset:-5px;
+}
+.turn.is-enemy{background:var(--thread);color:var(--cloth);outline-color:rgba(233,228,212,.62)}
+.turn.is-lose{background:var(--deep);color:var(--thread);outline-color:var(--thread)}
+.stage{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+.stage-no{font-size:14px;font-weight:900;letter-spacing:1.5px;white-space:nowrap}
+.stage-total{font-size:10px;font-weight:700;letter-spacing:2px;opacity:.62;margin-top:2px;white-space:nowrap}
+#difficulty{font:800 14px var(--font);height:30px;width:57px;background:var(--deep);color:var(--cloth);border:1px dashed #b2c1c9;cursor:pointer}
+#difficulty.easy{color:#a6e6e0;border-color:currentColor}
+#coinWrap{display:grid;grid-template-columns:18px auto;gap:2px 4px;font-size:14px}
+#threadNum{grid-column:1/-1;font:700 11px var(--font);color:#f5c89e}
+.coin-wrap{
+  flex:none;display:inline-flex;align-items:center;justify-content:flex-end;gap:5px;
+  min-width:32px;font-size:15px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1;
+}
+.coin{display:inline-block;position:relative;flex:none;width:18px;height:18px;border-radius:50%;background:var(--cloth)}
+.coin::after{content:"";position:absolute;inset:6px;background:var(--deep)}
+.glyph-btn{
+  flex:none;width:42px;height:28px;padding:0;display:grid;place-items:center;
+  background:transparent;color:var(--cloth);border:1px solid rgba(233,228,212,.55);
+  font:900 12px/1 var(--font);letter-spacing:1px;cursor:pointer;
+}
+.glyph-btn:active{transform:translateY(2px)}
+
+/* ── 通用面板 / 血条 ─────────────────────────────── */
+.panel{background:var(--deep);border:3px double var(--cloth);padding:10px}
+.hp{position:relative;height:18px;border:1px solid var(--cloth);background:var(--deep)}
+.hp i{display:block;width:100%;height:100%;background:var(--cloth);transform-origin:left center;transition:transform 180ms ease-out}
+.hp.low i{background:var(--thread)}
+.hp span{position:absolute;right:0;top:-21px;font:900 13px/1 var(--font);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hp .warn{
+  position:absolute;left:0;right:auto;top:-21px;display:none;
+  color:var(--thread);font:900 13px/1 var(--font);font-style:normal;letter-spacing:1px;
+}
+.hp.low .warn{display:block}
+
+/* ── 敌人区 150px ─────────────────────────────────── */
+.enemy{width:342px;height:150px;margin:0 auto;display:flex;gap:10px;padding:8px 10px;overflow:hidden}
+.enemy-figure{position:relative;flex:none;width:116px;height:128px;display:grid;place-items:center;align-self:center}
+.drum{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--cloth);opacity:.15;pointer-events:none}
+.enemy-art{position:relative;z-index:1;display:block;width:112px;height:112px;overflow:visible}
+.enemy-figure.is-hit .enemy-art{animation:shake var(--t-hit) linear both}
+.enemy-figure.is-attacking .enemy-art{animation:lunge var(--t-lunge) ease-in-out both}
+.enemy-figure.is-guarding .enemy-art{animation:guardBrace 520ms ease-in-out both}
+.enemy-figure.is-charging .enemy-art{animation:chargePulse 520ms ease-in-out both}
+.enemy-armor{
+  position:absolute;left:1px;top:3px;z-index:3;display:none;
+  padding:1px 7px;background:var(--cloth);color:var(--deep);
+  font:900 11px/1.55 var(--font);letter-spacing:1px;white-space:nowrap;
+  outline:1px dashed rgba(20,39,66,.5);outline-offset:-3px;
+  transform:rotate(2deg);
+}
+.enemy-armor.show{display:block}
+.burn-badge{
+  position:absolute;left:1px;bottom:3px;z-index:3;display:none;
+  padding:1px 7px;background:var(--thread);color:var(--cloth);
+  font:900 11px/1.55 var(--font);letter-spacing:1px;white-space:nowrap;
+  transform:rotate(-3deg);
+}
+.burn-badge.show{display:block}
+.burn-badge.bump{animation:sealPop var(--t-hit) ease-out both}
+.enemy-info{flex:1;min-width:0;height:128px;display:flex;flex-direction:column;padding-top:2px}
+.enemy-head{display:flex;align-items:center;gap:6px;min-width:0;height:30px}
+.enemy-head h2{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:24px;line-height:30px;font-weight:900;letter-spacing:1px}
+.kind-tag{flex:none;padding:1px 5px;border:1px dashed rgba(233,228,212,.48);font-size:10px;line-height:1.45;font-weight:700;letter-spacing:.5px;white-space:nowrap;opacity:.86}
+.enemy-desc{margin:0;height:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;line-height:16px;opacity:.68;letter-spacing:.3px}
+.enemy .hp{margin-top:20px}
+.intent{display:flex;align-items:center;gap:8px;margin-top:auto}
+.intent-label{font-size:10.5px;font-weight:700;letter-spacing:1.5px;opacity:.68;white-space:nowrap}
+.intent-act{
+  display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;
+  background:var(--indigo);border:1px dashed rgba(233,228,212,.55);
+  font-size:13px;font-weight:900;line-height:1;white-space:nowrap;
+}
+.intent-act b{font-weight:900}
+.intent-act span{font-variant-numeric:tabular-nums}
+.danger-pip{display:inline-block;flex:none;width:6px;height:6px;background:var(--thread);transform:rotate(45deg)}
+.intent-act.is-done{border-style:solid;opacity:.72}
+.intent-act.is-done .danger-pip{display:none}
+
+/* 飘字 */
+.float-layer{position:absolute;inset:0;z-index:20;overflow:visible;pointer-events:none}
+.float-num{
+  position:absolute;font:900 18px/1 var(--font);letter-spacing:.5px;white-space:nowrap;pointer-events:none;
+  text-shadow:1px 1px 0 var(--deep),-1px -1px 0 var(--deep),1px -1px 0 var(--deep),-1px 1px 0 var(--deep);
+  animation:floatUp var(--t-float) ease-out both;
+}
+.float-num.is-dmg{color:var(--thread)}
+.float-num.is-buff,.float-num.is-heal{color:var(--cloth)}
+
+/* ── 日志区 48px ─────────────────────────────────── */
+.log{
+  width:342px;height:48px;margin:0 auto;padding:3px 10px 3px 11px;overflow:hidden;
+  background:rgba(20,39,66,.62);
+  border-left:3px double var(--cloth);
+  border-right:1px solid rgba(233,228,212,.16);
+  display:flex;flex-direction:column;justify-content:center;
+}
+.log ol{list-style:none;margin:0;padding:0}
+.log li{
+  position:relative;height:20px;padding-left:11px;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  font-size:12px;line-height:20px;color:rgba(233,228,212,.78);
+}
+.log li::before{content:"";position:absolute;left:0;top:8px;width:4px;height:4px;background:var(--cloth);opacity:.45}
+.log li:first-child{color:var(--cloth);font-weight:700}
+.log li:first-child::before{opacity:1}
+.log li.is-new{animation:logIn 160ms ease-out both}
+
+/* ── 背包区 ───────────────────────────────────────── */
+.bag-zone{position:relative;width:342px;margin:0 auto;padding-top:5px}
+.bag{
+  position:relative;display:grid;grid-template-columns:repeat(4,var(--size));
+  width:max-content;margin:0 auto;padding:8px;
+  background-color:var(--deep);
+  background-image:
+    repeating-linear-gradient(0deg,rgba(233,228,212,.03) 0 1px,transparent 1px 4px),
+    repeating-linear-gradient(90deg,rgba(233,228,212,.028) 0 1px,transparent 1px 4px);
+  border:3px double var(--cloth);
+  touch-action:none;user-select:none;-webkit-user-select:none;
+}
+/* 上下撕边布条，取自 v3 样张 */
+.bag::before,.bag::after{
+  content:"";position:absolute;left:-3px;right:-3px;height:8px;pointer-events:none;z-index:6;
+  background:
+    linear-gradient(135deg,var(--cloth) 25%,transparent 25%) 0 0/12px 12px,
+    linear-gradient(225deg,var(--cloth) 25%,transparent 25%) 0 0/12px 12px;
+}
+.bag::before{top:-13px;transform:scaleY(-1)}
+.bag::after{bottom:-13px}
+
+.cell{
+  position:relative;width:var(--size);height:var(--size);display:grid;place-items:center;padding:0;
+  background:none;border:0;color:var(--cloth);font:900 16px var(--font);cursor:default;
+  outline:1px dashed rgba(233,228,212,.32);outline-offset:-1px;overflow:visible;
+  -webkit-appearance:none;appearance:none;
+}
+.cell-art{position:relative;width:100%;height:100%;display:grid;place-items:center;pointer-events:none}
+.cell svg{width:54px;height:54px;overflow:visible;pointer-events:none}
+.cell.has-item{cursor:grab}
+.cell.has-item:active{cursor:grabbing}
+.cell:active .cell-art{transform:translateY(2px)}
+.cell:focus-visible{outline:2px solid var(--cloth);outline-offset:-2px;z-index:3}
+.cell.is-selected{box-shadow:inset 0 0 0 3px var(--thread)}
+.cell.is-chained{box-shadow:inset 0 0 0 2px var(--thread);background:rgba(200,64,47,.16);z-index:1}
+.cell.is-chained::after{
+  content:attr(data-order);position:absolute;left:2px;top:2px;z-index:3;width:18px;height:18px;
+  background:var(--thread);color:var(--cloth);font:900 12px/18px var(--font);text-align:center;transform:rotate(-4deg);
+}
+.cell.is-chainable{outline:2px dashed var(--cloth);outline-offset:-2px;z-index:2}
+.cell.is-chainable .cell-art{opacity:1}
+.cell.just-placed .cell-art{animation:placeSink var(--t-place) ease-out both}
+.cell.is-triggering{box-shadow:inset 0 0 0 2px var(--cloth);background:rgba(233,228,212,.12);z-index:2}
+.cell.is-triggering .cell-art{animation:strikeItem var(--t-strike) ease-out both}
+.cell.is-dormant .cell-art{opacity:.42}
+.cell.is-lifted .cell-art{opacity:.24}
+.cell.is-drop{background:rgba(233,228,212,.15);outline:2px solid var(--cloth);outline-offset:-2px;z-index:2}
+.bag.is-battle .cell{cursor:default}
+.bag.is-battle .cell.has-item{cursor:crosshair}
+.bag.is-battle .cell:active .cell-art{transform:none}
+.bag.is-locked .cell{cursor:default}
+.bag.is-locked .cell:hover{background:none}
+.bag.is-locked .cell:active .cell-art{transform:none}
+.bag.has-selection:not(.is-locked):not(.is-battle) .cell{cursor:pointer}
+@media (hover:hover){
+  .cell.has-item:hover{background:rgba(233,228,212,.1)}
+  .cell.is-selected:hover{background:rgba(233,228,212,.06)}
+  .bag.is-battle .cell.is-chained:hover{background:rgba(200,64,47,.16)}
+}
+
+.seals{position:absolute;right:2px;bottom:2px;display:flex;gap:1px;z-index:2;pointer-events:none}
+.seal{
+  flex:none;min-width:18px;height:18px;padding:0 2px;background:var(--thread);color:var(--cloth);
+  font:900 12px/18px var(--font);text-align:center;transform:rotate(-4deg);white-space:nowrap;
+}
+.seals .seal:nth-child(2){transform:rotate(3deg)}
+.seals .seal:nth-child(3){transform:rotate(-2deg)}
+
+/* 葫芦剩余次数角标：右上角 */
+.uses{
+  position:absolute;right:2px;top:2px;z-index:2;min-width:20px;height:16px;padding:0 3px;
+  background:var(--cloth);color:var(--deep);
+  font:900 10px/16px var(--font);letter-spacing:.3px;text-align:center;white-space:nowrap;pointer-events:none;
+  transform:rotate(3deg);
+}
+.cell.is-dormant .uses{background:transparent;color:rgba(233,228,212,.62);outline:1px dashed rgba(233,228,212,.45);outline-offset:-1px}
+
+.stitch-canvas{position:absolute;inset:0;z-index:5;width:100%;height:100%;pointer-events:none}
+
+.inspect{
+  margin:14px 0 0;height:26px;padding:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  border-top:1px dashed rgba(233,228,212,.28);
+  font-size:11.5px;line-height:26px;color:rgba(233,228,212,.8);letter-spacing:.2px;
+}
+.inspect.long-detail{height:auto;white-space:normal;line-height:17px;min-height:28px}
+.inspect-key{display:inline-block;margin-right:6px;color:var(--cloth);font-weight:900;letter-spacing:1px}
+
+/* 拖拽浮影：沿用 v3 的 is-dragging 视觉 */
+.drag-ghost{
+  position:fixed;left:0;top:0;z-index:300;width:var(--size);height:var(--size);
+  display:grid;place-items:center;pointer-events:none;
+  background:var(--indigo);color:var(--cloth);
+  box-shadow:6px 8px 0 rgba(20,39,66,.82);
+  will-change:transform;
+}
+.drag-ghost .cell-art{position:relative;width:100%;height:100%;display:grid;place-items:center}
+.drag-ghost svg{width:54px;height:54px;overflow:visible}
+
+/* ── 操作区 100px ─────────────────────────────────── */
+.action{position:relative;width:342px;height:100px;margin:0 auto;display:flex;flex-direction:column;padding-top:4px}
+.p-vitals{display:block}
+.p-vitals.is-hit{animation:shake var(--t-hit) linear both}
+.action-top{height:18px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.prep-chain{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font:700 11px/18px var(--font)}
+.prep-chain b{padding:0 7px;background:var(--thread);color:#fff;font-size:12px;letter-spacing:.5px}
+.p-hp-label{font-size:11.5px;font-weight:700;letter-spacing:.6px;color:rgba(233,228,212,.84);white-space:nowrap}
+.p-hp-label b{font-size:14px;font-weight:900;color:var(--cloth);font-variant-numeric:tabular-nums;letter-spacing:.5px;margin-left:2px}
+.danger{display:inline-block;margin-left:4px;padding:0 4px;background:var(--thread);color:var(--cloth);font:900 10.5px/1.5 var(--font);font-style:normal;letter-spacing:1px;vertical-align:1px;transform:rotate(-3deg)}
+.armor-badge{
+  display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 7px;flex:none;
+  border:1px dashed rgba(233,228,212,.48);background:transparent;color:rgba(233,228,212,.72);
+  font:700 10.5px/1 var(--font);letter-spacing:.5px;white-space:nowrap;
+}
+.armor-badge b{font-size:11.5px;font-weight:900;color:inherit;font-variant-numeric:tabular-nums}
+.armor-badge.has-armor{background:var(--cloth);color:var(--deep);border:1px solid var(--cloth);outline:1px dashed rgba(20,39,66,.4);outline-offset:-4px;font-weight:900}
+#playerHp{margin-top:5px}
+.action-btns{display:flex;gap:12px;margin-top:auto}
+
+/* 战斗中替代按钮行的提示条 */
+.chain-bar{
+  height:34px;margin-top:auto;display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:0 10px;background:rgba(20,39,66,.62);
+  border:1px dashed rgba(233,228,212,.5);
+  white-space:nowrap;overflow:hidden;
+}
+.chain-pip{flex:none;width:8px;height:8px;background:var(--thread);transform:rotate(45deg)}
+.chain-main{font:900 13.5px/1 var(--font);letter-spacing:1px;color:var(--cloth)}
+.chain-sub{font:700 10.5px/1 var(--font);letter-spacing:.4px;color:rgba(233,228,212,.72)}
+
+.btn{
+  position:relative;height:34px;padding:0 20px;border:0;cursor:pointer;
+  background:var(--cloth);color:var(--deep);
+  font:900 17px/34px var(--font);letter-spacing:3px;white-space:nowrap;text-align:center;
+  outline:1px dashed rgba(20,39,66,.55);outline-offset:-5px;
+  box-shadow:4px 4px 0 var(--deep);
+}
+.btn:active{transform:translate(4px,4px);box-shadow:none}
+.btn[aria-disabled="true"]{
+  background:var(--indigo);color:var(--cloth);outline-color:rgba(233,228,212,.8);
+  box-shadow:none;transform:none;opacity:.5;cursor:not-allowed;
+}
+.fight-btn{flex:1.18}
+.sew-btn{flex:.82;letter-spacing:2px;padding:0 10px;font-size:15px}
+.sew-btn .stock{display:inline-block;margin-left:6px;letter-spacing:0;font-size:12px;vertical-align:1px}
+.sew-btn.has-stock .stock{background:var(--thread);color:var(--cloth);line-height:18px;padding:0 5px;transform:rotate(-3deg)}
+@media (hover:hover){
+  .btn[aria-disabled="false"]:hover{background:#fff8e6}
+  .glyph-btn:hover{background:var(--cloth);color:var(--deep)}
+}
+
+/* ── 弹层：图鉴与结算 ─────────────────────────────── */
+.overlay{
+  position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+  padding:16px;background:rgba(20,39,66,.9);animation:overlayIn 180ms ease-out both;
+}
+.guide-panel,.result-panel{background:var(--indigo);border:3px double var(--cloth);box-shadow:8px 8px 0 var(--deep);outline:none}
+.guide-panel{
+  width:min(344px,100%);max-height:min(88vh,740px);display:flex;flex-direction:column;overflow:hidden;
+  animation:panelIn 220ms ease-out both;
+}
+.guide-head{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 16px 10px 18px;border-bottom:1px dashed rgba(233,228,212,.35)}
+.guide-kicker{margin:0 0 2px;font-size:10.5px;line-height:1.4;letter-spacing:2px;opacity:.62;font-weight:700}
+.guide-head h2{margin:0;font-size:28px;line-height:1.2;font-weight:900;letter-spacing:4px}
+.mini-btn{
+  flex:none;margin-top:4px;height:28px;padding:0 11px;border:0;cursor:pointer;
+  background:var(--cloth);color:var(--deep);
+  font:900 12.5px/28px var(--font);letter-spacing:1px;
+  outline:1px dashed rgba(20,39,66,.5);outline-offset:-4px;box-shadow:3px 3px 0 var(--deep);
+}
+.mini-btn:active{transform:translate(3px,3px);box-shadow:none}
+@media (hover:hover){ .mini-btn:hover{background:#fff8e6} }
+
+.guide-scroll{overflow-y:auto;overscroll-behavior:contain;padding:12px 14px 16px 16px;scrollbar-width:thin;scrollbar-color:rgba(233,228,212,.45) transparent}
+.guide-scroll:focus-visible{outline:2px solid var(--cloth);outline-offset:-3px}
+.guide-scroll::-webkit-scrollbar{width:6px}
+.guide-scroll::-webkit-scrollbar-thumb{background:rgba(233,228,212,.4)}
+.guide-sec{margin:0 0 14px;padding:10px 11px 11px;background:rgba(20,39,66,.58);border:1px solid rgba(233,228,212,.18)}
+.guide-sec h3{margin:0 0 8px;padding-bottom:5px;border-bottom:1px dashed rgba(233,228,212,.32);font-size:14px;line-height:1.4;font-weight:900;letter-spacing:2px}
+.guide-items{display:flex;flex-direction:column;gap:8px}
+.guide-item{display:flex;align-items:center;gap:10px;min-height:42px}
+.guide-icon{flex:none;width:42px;height:42px;display:grid;place-items:center;border:1px dashed rgba(233,228,212,.28);background:rgba(20,39,66,.5)}
+.guide-icon svg{width:38px;height:38px;overflow:visible}
+.guide-item b{display:block;font-size:13.5px;line-height:1.45;font-weight:900;letter-spacing:1px}
+.guide-item p{margin:1px 0 0;font-size:11.5px;line-height:1.55;color:rgba(233,228,212,.8)}
+.guide-affix{display:grid;grid-template-columns:auto 1fr;gap:9px;align-items:start;margin-bottom:7px}
+.guide-affix:last-child{margin-bottom:0}
+.guide-affix p{margin:0;font-size:11.5px;line-height:1.55;color:rgba(233,228,212,.8)}
+.guide-enemies{display:flex;flex-direction:column;gap:8px}
+.guide-enemy b{display:flex;align-items:baseline;gap:8px;font-size:13.5px;line-height:1.45;font-weight:900;letter-spacing:1px}
+.guide-enemy b span{font-size:10.5px;font-weight:700;letter-spacing:.4px;opacity:.66;white-space:nowrap}
+.guide-enemy p{margin:1px 0 0;font-size:11.5px;line-height:1.55;color:rgba(233,228,212,.8)}
+.tag{
+  display:inline-block;padding:3px 14px;border:0;white-space:nowrap;
+  background:var(--cloth);color:var(--deep);
+  font:900 12.5px/1.5 var(--font);letter-spacing:.5px;
+  clip-path:polygon(0 8%,97% 0,100% 30%,96% 52%,100% 100%,3% 92%,0 70%,4% 45%);
+}
+.guide-rules{margin:0;padding-left:20px}
+.guide-rules li{margin:0 0 6px;font-size:11.5px;line-height:1.62;color:rgba(233,228,212,.88)}
+.guide-rules li:last-child{margin-bottom:0}
+.guide-foot{margin:2px 2px 0;font-size:10.5px;line-height:1.65;letter-spacing:.4px;opacity:.58}
+
+/* 词条囊。背包缩略图沿用真实格位，不改动布阵。 */
+.craft-panel{max-height:100%;width:min(346px,100%)}
+.craft-panel .guide-head{align-items:center;padding:14px 16px 12px}
+.craft-panel .guide-head h2{font-size:25px}
+.craft-panel .mini-btn{height:34px;margin:0}
+.craft-body{padding:13px 16px 16px}
+.pouch-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pouch-slot,.mini-cell{
+  display:grid;place-items:center;border:1px dashed rgba(233,228,212,.28);
+  background:rgba(20,39,66,.54);padding:0;position:relative;min-width:0
+}
+.pouch-slot{height:44px;font-size:14px;font-weight:900;letter-spacing:2px}
+.pouch-slot.empty:before,.mini-cell.empty:before{
+  content:"";width:5px;height:5px;transform:rotate(45deg);border:1px solid rgba(233,228,212,.24)
+}
+.craft-panel button:not(:disabled){cursor:pointer}
+.pouch-slot[aria-pressed=false],.mini-cell:enabled{border:1px solid var(--cloth)}
+.craft-panel [aria-pressed=true]{outline:1px dashed var(--cloth);outline-offset:-4px;background:var(--thread);color:var(--cloth)}
+.craft-panel button:focus-visible{outline:2px solid var(--cloth);outline-offset:1px;z-index:2}
+.craft-panel button[aria-pressed=true]:focus-visible{box-shadow:inset 0 0 0 2px var(--cloth)}
+.craft-copy{margin:10px 0;text-align:center;font-size:13px;line-height:1.6}
+.craft-copy small{display:block;opacity:.8;font-size:12px}
+.mini-grid{margin:auto;display:grid;width:min(100%,216px);gap:3px}
+.mini-cell{aspect-ratio:1}
+.mini-cell svg{width:76%;height:76%;position:absolute;top:3%}
+.mini-cell:disabled svg{opacity:.32}
+.mini-cell[aria-pressed=true]{background:var(--deep);box-shadow:inset 0 0 0 4px var(--thread)}
+.mini-cell[aria-pressed=true]:after{content:"✓";position:absolute;top:-2px;right:-2px;background:var(--thread);font:bold 13px/17px sans-serif;width:17px}
+.mini-cell .slots{display:flex;gap:4px;position:absolute;bottom:5px}
+.slots i{width:10px;height:5px;border:1px solid var(--cloth)}
+.slots i.filled{background:var(--cloth)}
+.mini-cell .full{position:absolute;bottom:0;font-size:10px;letter-spacing:1px}
+.craft-footer{margin-top:12px;border-top:1px dashed rgba(233,228,212,.38);padding-top:10px;text-align:center}
+.craft-note{margin:0 0 10px;line-height:1.6;font-size:12px;min-height:38px;display:grid;align-content:center}
+.craft-note b{font-size:14px}
+.craft-panel .btn{width:100%;height:40px;font-size:16px}
+.craft-panel .btn:disabled{background:transparent;color:rgba(233,228,212,.6);outline-color:currentColor;box-shadow:none}
+@media(hover:hover){
+  .craft-panel [aria-pressed=false]:hover{background:rgba(233,228,212,.14)}
+}
+
+/* 三选一：纵向排列，窄屏也能读全联动说明 */
+.loot-list{display:grid;gap:10px}
+.loot-card{
+  display:grid;grid-template-columns:54px 1fr;gap:12px;align-items:center;min-height:90px;
+  background:var(--deep);color:var(--cloth);border:1px solid rgba(233,228,212,.54);
+  padding:12px;text-align:left;position:relative
+}
+.loot-card[aria-pressed=true]{background:var(--deep);border-color:var(--cloth);box-shadow:inset 0 0 0 4px var(--thread);outline:none}
+.loot-card[aria-pressed=true]:before{content:"✓";position:absolute;right:0;top:0;background:var(--thread);padding:0 5px}
+.loot-art{width:54px;height:54px;border:1px dashed rgba(233,228,212,.42);display:grid;place-items:center}
+.loot-art svg{width:44px;height:44px}
+.loot-art span{background:var(--thread);outline:1px dashed var(--cloth);outline-offset:-4px;transform:rotate(-4deg);font:900 23px/40px var(--font);width:40px;text-align:center}
+.loot-card b{font-size:18px;letter-spacing:2px;line-height:1.5}
+.loot-card small{font-weight:700;margin-left:7px;opacity:.75;font-size:11px}
+.loot-desc{display:block;font-size:12px;line-height:1.6;margin-top:3px}
+.craft-panel .loot-list .loot-card:hover{background:var(--deep);border-color:var(--cloth)}
+.craft-panel .loot-list .loot-card:focus-visible{outline:2px solid var(--cloth)}
+
+/* 菱纹用数量和颜色同时编码，给次数、词条和红线序号各留一个角。 */
+.g0{--ink:#e3d6b9;--wash:#3a4050}
+.g1{--ink:#a5e5f2;--wash:#174b66}
+.g2{--ink:#ffbf8a;--wash:#682e33}
+.grade{
+  display:inline-flex;align-items:center;gap:4px;vertical-align:2px;white-space:nowrap;margin-left:7px;
+  background:var(--ink);color:var(--deep);padding:2px 6px;font:900 11px/15px var(--font);letter-spacing:1px;
+}
+.grade:before{content:"";width:6px;height:6px;background:currentColor;transform:rotate(45deg)}
+.grade.g1:before{background:none;border:1px solid;box-shadow:inset 0 0 0 1px var(--ink),inset 0 0 0 4px currentColor}
+.grade.g2{color:white;background:#b9392d;outline:1px solid var(--ink);outline-offset:-1px}
+.grade.g2:before{box-shadow:0 0 0 1px #b9392d,0 0 0 2px var(--ink);width:5px;height:5px;margin:0 2px;color:var(--ink)}
+.rank-mark{display:flex;gap:3px;position:absolute;left:2px;bottom:2px;padding:3px;background:var(--deep);align-items:center;pointer-events:none}
+.rank-mark i{background:var(--ink);width:5px;height:5px;transform:rotate(45deg)}
+.rank-mark.g2{background:#9f3029}
+.mini-cell .rank-mark{transform:scale(.8);transform-origin:bottom left}
+.mini-cell:disabled .rank-mark{display:none}
+.grade-help{font-size:11.5px;line-height:1.8;margin:0 0 12px}
+.loot-card:not(.is-affix){border-color:var(--ink);background:linear-gradient(105deg,var(--wash),var(--deep) 70%)}
+.loot-card.g1{border:3px double var(--ink);padding:10px}
+.loot-card.g2{border:2px solid var(--ink);padding:11px}
+.loot-card:not(.is-affix) .loot-art{border-color:var(--ink);background:var(--deep);position:relative}
+.loot-card.g1 .loot-art{outline:1px solid var(--ink);outline-offset:2px}
+.loot-card.g2 .loot-art{transform:rotate(45deg);width:46px;height:46px;margin-left:4px;outline:3px double var(--ink);outline-offset:2px}
+.loot-card.g2 svg{transform:rotate(-45deg);width:36px;height:36px}
+.loot-card:not(.is-affix)[aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--thread)}
+.loot-card small{letter-spacing:0}
+.loot-card.g2 small{opacity:1;color:#ffdec2}
+/* 行旅图 */
+#mapBtn{border:0;background:transparent;padding:0;color:var(--cloth);font-family:inherit}
+#mapBtn.mapped{border:1px dashed rgba(233,228,212,.45);height:36px;background:rgba(20,39,66,.44)}
+#mapBtn.mapped:enabled{cursor:pointer}
+#mapBtn.mapped:enabled:hover{border-color:var(--cloth)}
+#mapBtn.mapped .stage-total{letter-spacing:.8px;opacity:.94}
+.atlas{width:min(388px,100%)}
+.atlas .guide-head{padding:9px 14px;align-items:center}
+.atlas .guide-head h2{font-size:21px;letter-spacing:3px}
+.atlas .craft-body{padding:9px 11px 13px}
+.road-map{display:block;margin:auto;width:100%;max-height:clamp(288px,51vh,390px)}
+.road-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.road-choices button{font:700 12px/1.65 var(--font);color:var(--cloth);padding:7px 0;border:1px dashed #91a6bb;background:var(--deep)}
+.road-choices strong{font-size:16px;letter-spacing:2px;display:block}
+.road-choices small,.road-choices b{display:block;font-size:11.5px}
+.road-choices small{font-weight:500}
+.road-choices b{letter-spacing:1px}
+.road-choices [data-road="1"]{border-color:#f6b586}
+.road-choices [data-road="1"] b{color:#ffca93}
+.road-choices button[aria-pressed=true]{background:#883323;color:#fff;border:1px solid #ffceac}
+.atlas .craft-footer{margin-top:7px;padding-top:4px}
+.atlas .craft-note{min-height:22px;margin-bottom:6px;font-size:11.5px}
+.road-legend{text-align:center;font-size:12px;padding:7px 0}
+.road-legend span{color:#ff8769}
+.road-fork{font-size:12px;border-top:1px dashed #657d95;margin:0;padding:6px 0;text-align:center}
+/* 山中奇遇 */
+.stop-name{display:block;color:#ffe2ab;border-top:1px dashed #cfb59477;margin:3px 8px 0;padding-top:2px}
+.visit .guide-head{padding:9px 14px;align-items:center}
+.visit .guide-head h2{font-size:22px;letter-spacing:4px}
+.visit .craft-body{padding:10px 13px 13px}
+.visit-art{display:block;width:100%;border:1px solid #91a6bb}
+.visit-story{font-size:13px;line-height:1.6;margin:8px 2px;color:#faf0d8}
+.visit-wallet{background:#112842;text-align:center;font-size:13px;font-weight:bold;padding:5px;color:#ffdaa3;border-block:1px dashed #bdb29577}
+.visit-option{width:100%;display:grid;grid-template-columns:1fr auto;text-align:left;align-items:center;gap:3px 5px;padding:7px 11px;margin-top:6px;background:linear-gradient(100deg,#305477,#152b47);border:1px solid #a1b4bf;font:700 14px/1.35 var(--font);color:var(--cloth)}
+.visit-option small{font:700 12px var(--font);color:#ffcf99}
+.visit-option span{grid-column:1/-1;color:#dae7e5;font-size:12px}
+.visit-option:disabled{opacity:.65;border-style:dashed}
+.visit .craft-footer{margin-top:7px;padding-top:5px}
+.visit .craft-note{margin-bottom:5px;min-height:22px}
+.visit-option[aria-pressed=true] small{color:#fff0ca}
+@media(max-height:700px){
+  .atlas .road-map{max-height:42vh}
+  .visit-art{max-height:18vh;background:var(--deep)}
+}
+/* 结算 */
+.result-panel{position:relative;width:min(300px,100%);padding:24px 22px 20px;text-align:center;animation:panelIn 220ms ease-out both}
+.result-stamp{
+  position:absolute;top:-20px;right:18px;width:48px;height:48px;
+  background:var(--cloth);color:var(--deep);
+  font:900 28px/48px var(--font);transform:rotate(4deg);
+  outline:1px dashed rgba(20,39,66,.5);outline-offset:-6px;
+}
+.result-stamp.is-lose{background:var(--thread);color:var(--cloth);outline-color:rgba(233,228,212,.6)}
+.result-kicker{margin:0 0 2px;font-size:10.5px;line-height:1.5;letter-spacing:2px;opacity:.66;font-weight:700}
+.result-panel h2{margin:0 0 6px;font-size:38px;line-height:1.25;font-weight:900;letter-spacing:8px;padding-left:8px}
+.result-panel.is-lose h2{color:var(--thread)}
+.result-line{margin:0;font-size:12px;line-height:1.7;color:rgba(233,228,212,.82)}
+.result-rewards{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:12px 0 10px;min-height:28px}
+.result-tag{transform:rotate(-2deg);animation:tagDrop var(--t-drop) ease-out both}
+.result-stats{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:10px 0 16px;border-top:1px dashed rgba(233,228,212,.35);border-bottom:1px dashed rgba(233,228,212,.35)}
+.result-stats div{padding:8px 4px;text-align:center}
+.result-stats div:nth-child(odd){border-right:1px dashed rgba(233,228,212,.22)}
+.result-stats div:nth-child(-n+2){border-bottom:1px dashed rgba(233,228,212,.22)}
+.result-stats dt{margin:0;font-size:10.5px;line-height:1.3;letter-spacing:1.5px;opacity:.62;font-weight:700}
+.result-stats dd{margin:2px 0 0;font-size:17px;line-height:1.3;font-weight:900;font-variant-numeric:tabular-nums}
+.result-btn{display:block;width:100%;height:38px;line-height:38px;padding:0 12px;letter-spacing:4px;font-size:18px}
+
+/* 短屏优先保留背包格尺寸和两行战报，布阵按钮在 640px 高度可见。 */
+@media(max-height:718px){
+  .game{padding:4px 0 8px;gap:3px}
+  .info{height:36px}
+  .enemy{height:134px;padding-block:2px}
+  .log{height:42px;padding-block:1px}
+  .inspect{margin-top:12px;height:24px;line-height:24px}
+  .action{height:84px;padding-top:2px}
+}
+
+/* ── 动效：全部只用 transform / opacity ───────────── */
+@keyframes placeSink{
+  0%{transform:translateY(-7px)}
+  55%{transform:translateY(2px)}
+  100%{transform:translateY(0)}
+}
+@keyframes strikeItem{
+  0%{transform:translateY(0) scale(1)}
+  35%{transform:translateY(-5px) scale(1.05)}
+  70%{transform:translateY(2px) scale(1)}
+  100%{transform:translateY(0) scale(1)}
+}
+@keyframes shake{
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-4px)}
+  40%{transform:translateX(4px)}
+  60%{transform:translateX(-4px)}
+  80%{transform:translateX(4px)}
+}
+@keyframes lunge{
+  0%,100%{transform:translate(0,0) rotate(0)}
+  40%{transform:translate(-10px,3px) rotate(-2deg)}
+  68%{transform:translate(2px,-1px) rotate(1deg)}
+}
+@keyframes guardBrace{
+  0%,100%{transform:scale(1)}
+  45%{transform:scale(.93) translateY(2px)}
+}
+@keyframes chargePulse{
+  0%,100%{transform:scale(1)}
+  50%{transform:scale(1.07) translateY(-3px)}
+}
+@keyframes floatUp{
+  0%{opacity:0;transform:translate(-50%,6px) scale(.9)}
+  18%{opacity:1;transform:translate(-50%,-4px) scale(1.08)}
+  100%{opacity:0;transform:translate(-50%,-32px) scale(1)}
+}
+@keyframes logIn{
+  from{opacity:0;transform:translateY(-4px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes sealPop{
+  0%{opacity:.4;transform:scale(.6) rotate(-8deg)}
+  60%{opacity:1;transform:scale(1.14) rotate(-2deg)}
+  100%{opacity:1;transform:scale(1) rotate(-3deg)}
+}
+@keyframes tagDrop{
+  0%{opacity:0;transform:translateY(-26px) rotate(-7deg)}
+  70%{opacity:1;transform:translateY(2px) rotate(-1deg)}
+  100%{opacity:1;transform:translateY(0) rotate(-2deg)}
+}
+@keyframes overlayIn{from{opacity:0}to{opacity:1}}
+@keyframes panelIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+/* 系统开启“减少动态效果”时全部关闭 */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+/* 靛布底、夹层包边、挑花针脚。格位大小与指针坐标沿用原版。 */
+:root{
+  --weave:repeating-linear-gradient(93deg,#04131e18 0 1px,transparent 1px 3px),repeating-linear-gradient(2deg,#ffefbf09 0 1px,transparent 1px 4px);
+  --ochre:#e9ba78;--seam:#b9ae8666;
+}
+body{background:#102832;display:flow-root}
+body:before{opacity:.28}
+.game{isolation:isolate;background:var(--weave),#193942}
+.game:before,.game:after{position:absolute;content:"";pointer-events:none;z-index:-1}
+.game:before{inset:0 -16px;background:var(--weave),linear-gradient(90deg,#102933,#1d3e47 18%,#1c3c44 80%,#102933);box-shadow:0 12px 32px #091b24aa,inset 0 0 0 3px #122731}
+.game:after{inset:5px -10px;border:1px dashed #b5a27a94;box-shadow:0 0 0 3px #172e38,0 0 0 4px #b2996c75}
+@media(min-width:421px){
+ .game{margin:clamp(8px,calc(50vh - 378px),110px) auto}
+}
+@media(max-width:420px){
+ .game{margin:0 auto;min-height:100svh;justify-content:center}
+ .game:before{inset:0;box-shadow:none}
+ .game:after{display:none}
+}
+@media(max-height:754px){.game{margin-block:0}}
+@media(min-height:800px){
+ .game{gap:12px;padding-block:18px}
+}
+.info{gap:7px}
+#mode,#difficulty,.glyph-btn,#mapBtn.mapped,.turn{font-family:var(--brush);border:none;outline:none;color:var(--cloth);background:transparent}
+#mode,#difficulty,.glyph-btn{border-bottom:1px solid var(--seam);font-weight:700}
+#mode{font-size:16px}
+#difficulty{font-size:15px}
+#mode option,#difficulty option{background:var(--deep);color:var(--cloth)}
+#mapBtn.mapped{background:transparent;position:relative}
+#mapBtn.mapped:before,#mapBtn.mapped:after{content:"";height:20px;border-left:1px solid var(--seam);position:absolute;left:0;top:8px}
+#mapBtn.mapped:after{left:auto;right:0}
+#mapBtn.mapped:enabled:hover,.glyph-btn:hover{background:#f5ddac10}
+#mapBtn .stage-no{font-size:17px;letter-spacing:2px;color:#fae5b7}
+.stage-total{font-family:var(--font);font-size:10px}
+.glyph-btn{font-size:15px;color:var(--ochre)}
+.turn.is-win{color:var(--ochre)}
+.turn.is-lose,.turn.is-enemy{color:#ff9976}
+#mode:focus-visible,#difficulty:focus-visible,.glyph-btn:focus-visible,#mapBtn:focus-visible{outline:1px solid var(--ochre)}
+.coin{background:var(--ochre);border:1px solid #c09058;box-shadow:inset 0 0 0 1px #6e4b2a}
+.enemy{position:relative;isolation:isolate;border:0;padding-inline:8px 12px;background:linear-gradient(103deg,#436366 0,#23464c 32%,#102b34 52%,#142f38);box-shadow:inset 0 1px #d5b57970,inset 0 -1px #bfab7c70;clip-path:polygon(1% 0,99.7% .6%,100% 97%,99% 100%,1% 99.7%,0 96%,.4% 60%,0 2%)}
+.enemy>svg{mask-image:linear-gradient(90deg,black 0 49%,transparent 93%)}
+.enemy-figure{width:120px}
+.drum{display:none}
+.enemy-art{filter:drop-shadow(0 2px 0 #061820) drop-shadow(-1px -1px 0 #10262b);width:110px;height:110px}
+.enemy-info{padding-top:5px;padding-bottom:4px}
+.enemy-head{gap:5px}
+.enemy-head h2{font:700 25px/1.1 var(--brush);letter-spacing:1px}
+.kind-tag{font-family:var(--brush);font-size:11px;color:var(--ochre);border:0;opacity:1;padding-inline:2px;letter-spacing:0}
+.enemy-desc{opacity:.82;margin-top:4px}
+.hp{height:9px;border:0;background:#091f27;box-shadow:0 1px #d5c19f55}
+.hp i{background:linear-gradient(90deg,#cf6742,#f2925d);clip-path:polygon(0 0,95% 0,100% 12%,99% 46%,100% 78%,94% 100%,0 95%)}
+.hp.low i{background:#f25236}
+.hp.low .warn{color:#ff9674}
+.hp span{top:-17px}
+.enemy .hp{margin-top:25px}
+.intent-act{font:700 16px var(--brush);padding:0;background:transparent;border:0;color:#ffda9c}
+.intent-label{letter-spacing:2px;color:#dbd3bc;opacity:1}
+.danger-pip,.chain-pip{background:#f07246}
+.log{background:none;border:0;padding-inline:6px}
+.log li{padding-left:13px;color:#bbcbc5}
+.log li:before{width:5px;height:5px;background:#e9b776;transform:rotate(45deg);opacity:.7}
+.log li:first-child:before{background:#ed704c}
+.bag{
+ background:var(--weave),#122e38;border:3px solid #254951;
+ box-shadow:0 0 0 1px #967a50,0 0 0 5px #182f39,0 0 0 6px #456569,0 5px 9px 4px #06171e99;
+ border-radius:9px;outline:1px dashed #eac888bd;outline-offset:-4px
+}
+.bag:before,.bag:after{width:20px;top:0;bottom:0;left:-30px;height:auto;transform:none;background:
+ linear-gradient(45deg,transparent 43%,#c49760 44% 49%,transparent 50%) 0 0/20px 20px,
+ linear-gradient(-45deg,transparent 43%,#c49760 44% 49%,transparent 50%) 0 0/20px 20px;
+ mask-image:linear-gradient(transparent,#000 25% 75%,transparent);opacity:.58}
+.bag:after{left:auto;right:-30px}
+.cell{outline:0;background:radial-gradient(ellipse at center,#15313b,#102931)}
+.cell:before{content:"";position:absolute;pointer-events:none;inset:1px;border:1px dashed #99ac9b4a;border-radius:5px}
+.cell:not(.has-item){background:
+ linear-gradient(45deg,transparent 40%,#acbdab3b 43% 52%,transparent 55%) center/7px 7px no-repeat,
+ linear-gradient(-45deg,transparent 40%,#acbdab3b 43% 52%,transparent 55%) center/7px 7px no-repeat}
+.cell.has-item{border-radius:5px;background:var(--weave),radial-gradient(#34575b,#203e47)}
+.cell.has-item:before{border-color:#c4b99377}
+.cell.has-item.is-selected,.cell.is-chained{background:#603929;box-shadow:inset 0 0 0 2px var(--silk)}
+.cell.is-chained:after{background:#b83620}
+@media(min-width:421px) and (max-aspect-ratio:6/5){
+  .backdrop svg{width:135vh;position:absolute;left:50%;transform:translateX(-50%)}
+  .book-mark{display:none}
+}
+.cell svg{filter:drop-shadow(1px 2px 0 #071b23);width:52px;height:52px}
+.uses{background:#112d36;color:#ffdc9e;outline:1px solid #a18756;top:3px;right:4px;height:13px;line-height:13px}
+.inspect{border:0;text-align:center;color:#e2dac5}
+.inspect-key{color:var(--ochre)}
+#playerHp i{background:linear-gradient(90deg,#699f92,#a6d4bb)}
+#playerHp.low i{background:#fd7753}
+#playerHp{margin-top:7px}
+.action{padding-bottom:1px}
+.armor-badge{border:1px solid #9ab2a45e;color:#cadcd0}
+.armor-badge.has-armor{color:#152e38;background:#accfc8}
+.prep-chain b{background:#983b27;border-radius:2px;color:#ffe6b9}
+.btn{box-shadow:0 3px 0 #0a2027;background:#edd6a6;font-family:var(--brush);border-radius:2px;font-size:18px}
+#fightBtn,.craft-footer .btn:enabled,.result-btn{background:var(--weave),#af3d28;color:#fff1d2;outline-color:#ffd4989c}
+#fightBtn:hover,.craft-footer .btn:enabled:hover,.result-btn:hover{background-color:#c65031}
+#sewBtn{background:var(--weave),#274952;color:#f4ddb4;outline-color:#a6ad95a6}
+#sewBtn:hover{background-color:#355d61}
+.btn:focus-visible{outline:2px solid #ffcf84}
+.chain-bar{background:#112a32;border:1px solid var(--seam)}
+.guide-panel,.result-panel{background:var(--weave),#1b3841;border:1px solid #ad9263;outline:1px dashed #d8b17699;outline-offset:-6px;box-shadow:0 8px 36px #06161eaa}
+.overlay{background:#091e28ba}
+.guide-head h2,.guide-sec h3,.result-panel h2,.loot-card b,.road-choices strong,.visit-option b{font-family:var(--brush)}
+.guide-head,.guide-sec{border-color:var(--seam)}
+.visit-option{background:var(--weave),#122e36;border-color:#ab9a72aa}
+.visit-option[aria-pressed=true]{background:#993c29}
+.visit-wallet{background:#112830}
+@media(max-height:718px){.enemy-info{padding-block:7px}.action-btns .btn{height:36px}}
+</style>
+</head>
+<body>
+
+<!-- 调数值请搜索 const CFG。-->
+
+<!-- 山水套色版，窄屏收起两侧题签 -->
+<div class="backdrop" aria-hidden="true" id="landscape"></div>
+<div class="book-mark" aria-hidden="true"><strong>缝囊</strong><span>山行記</span></div>
+
+<main class="game" id="game">
+
+  <!-- 1. 信息区 48px -->
+  <header class="info" aria-label="战局信息">
+    <select id="mode" aria-label="冒险模式" class="turn" style="cursor:pointer;padding:0 5px;border:0" hidden>
+      <option value="6">六场冒险</option><option value="3">三场速战</option>
+    </select>
+    <div class="turn" id="turnRibbon" role="status" aria-live="polite">我方出手</div>
+    <button type="button" class="stage" id="mapBtn" aria-haspopup="dialog" title="查看山路图">
+      <span class="stage-no" id="stageNo">第一场</span>
+      <span class="stage-total" id="stageTotal">共六场</span>
+    </button>
+    <select id="difficulty" aria-label="游戏难度" title="轻松模式下敌人气血降低 15%" hidden>
+      <option value="standard">标准</option><option value="easy">轻松</option>
+    </select>
+    <div class="coin-wrap" id="coinWrap" role="img" aria-label="铜钱 0" title="铜钱">
+      <span class="coin" aria-hidden="true"></span><span id="coinNum">0</span><span id="threadNum"></span>
+    </div>
+    <button class="glyph-btn" id="guideBtn" type="button" aria-label="打开图鉴与规则" title="图鉴与规则">图鉴</button>
+  </header>
+
+  <!-- 2. 敌人区 150px -->
+  <section class="enemy panel" id="enemyPanel" aria-label="敌人">
+    <svg width="197" height="150" viewBox="0 0 197 150" aria-hidden="true" style="position:absolute;left:0;top:0;z-index:-1">
+      <defs>
+        <pattern id="linesWood" width="5" height="7" patternUnits="userSpaceOnUse"><path d="M5 0L0 7" stroke="#acb9a5" opacity=".3"/></pattern>
+      </defs>
+      <circle cx="69" cy="70" r="54" fill="#ad4d33"/>
+      <path d="M0 49L90 42 0 46M98 31L161 24 104 31M0 62L41 56 0 59M89 47L157 39 99 44" fill="#e9b573"/>
+      <path d="M0 31L33 74 54 58 83 79 112 48 122 52 156 19 197 57V150H0Z" fill="#25454c"/>
+      <path d="M0 31L33 74 54 58 83 79 112 48 122 52 156 19 197 57V150H0Z" fill="url(#linesWood)"/>
+      <path d="M0 76L19 88 45 77 83 111 128 68 155 79 197 47V150H0Z" fill="#15333d"/>
+      <path d="M0 72L9 34 8 57 16 74 9 70 25 94 12 89 32 112 0 116ZM99 117L120 99 113 101 125 81 120 83 131 51 137 86 132 82 146 106 139 101 162 127Z" fill="#0c2631"/>
+      <path d="M0 113L17 122 65 117 121 124 161 99 197 106V150H0Z" fill="#0f262f"/>
+      <path d="M6 135L92 129 51 134M69 138L138 131 122 135M4 107L19 125 7 119M115 128L147 106 139 117Z" fill="#63877d"/>
+      
+    </svg>
+    <div class="enemy-figure" id="enemyFigure">
+      <!-- 敌人剪影（128×128 镂版画法）：按当前场次由脚本填入，叶背猬 / 石蛙 / 雾蛾 -->
+      <svg class="enemy-art" id="enemyArt" viewBox="0 0 128 128" aria-hidden="true"></svg>
+      <span class="enemy-armor" id="enemyArmorBadge" aria-hidden="true">甲 0</span>
+      <span class="burn-badge" id="burnBadge" aria-hidden="true">灼 0</span>
+      <div class="float-layer" id="enemyFloatLayer" aria-hidden="true"></div>
+    </div>
+    <div class="enemy-info">
+      <div class="enemy-head">
+        <h2 id="enemyName">叶背猬</h2>
+        <span class="kind-tag" id="enemyKind">山林精怪</span>
+      </div>
+      <p class="enemy-desc" id="enemyDesc">雾岭里背着枯叶的小精怪</p>
+      <div class="hp" id="enemyHp" role="progressbar" aria-valuemin="0" aria-valuemax="45" aria-valuenow="45" aria-label="敌人气血">
+        <i id="enemyHpFill"></i><em class="warn">危</em><span id="enemyHpText">45/45</span>
+      </div>
+      <div class="intent">
+        <span class="intent-label" id="intentLabel">下一步</span>
+        <span class="intent-act" id="intentAct"><i class="danger-pip" id="intentPip" aria-hidden="true"></i><b id="intentName">扑咬</b><span id="intentValue">7</span></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 日志区 48px：最近 2 条，最新在上 -->
+  <section class="log" id="logBox" aria-label="战报" aria-live="polite" aria-atomic="false">
+    <ol id="logList"></ol>
+  </section>
+
+  <!-- 4. 背包区：4×4，每格 64px -->
+  <section class="bag-zone" aria-label="背包布阵">
+    <div class="bag" id="bag" role="group" aria-label="4×4 背包，战前点选或拖动摆放；战斗中按住物品拖出红线">
+      <canvas class="stitch-canvas" id="stitchCanvas" aria-hidden="true"></canvas>
+    </div>
+    <p class="inspect" id="inspect"><span class="inspect-key">提示</span>战前可自由摆放，摆好点「开打」。</p>
+  </section>
+
+  <!-- 5. 操作区 100px -->
+  <section class="action" id="action" aria-label="我方操作">
+    <div class="p-vitals" id="playerVitals">
+      <div class="action-top">
+        <span class="p-hp-label">我方气血 <b id="playerHpText">40/40</b><em class="danger" id="playerDanger" hidden>危</em></span>
+        <span class="prep-chain" id="prepChain" hidden><b id="prepLimit"></b><span id="prepUpgrade"></span></span>
+        <span class="armor-badge" id="armorBadge" aria-label="护甲 0">护甲 <b id="armorText">0</b></span>
+      </div>
+      <div class="hp" id="playerHp" role="progressbar" aria-valuemin="0" aria-valuemax="40" aria-valuenow="40" aria-label="我方气血">
+        <i id="playerHpFill"></i>
+      </div>
+    </div>
+    <div class="action-btns" id="actionBtns">
+      <button class="btn fight-btn" id="fightBtn" type="button" aria-disabled="false">开打</button>
+      <button class="btn sew-btn" id="sewBtn" type="button" aria-haspopup="dialog">缝词条</button>
+    </div>
+    <div class="chain-bar" id="chainBar" hidden>
+      <i class="chain-pip" aria-hidden="true"></i>
+      <span class="chain-main" id="chainMain">拖红线出手</span>
+      <span class="chain-sub" id="chainSub">相邻串联 · 最多 3 件</span>
+    </div>
+    <div class="float-layer player-float-layer" id="playerFloatLayer" aria-hidden="true"></div>
+  </section>
+</main>
+
+<!-- 图鉴与规则 -->
+<div class="overlay guide-overlay" id="guideOverlay" hidden>
+  <section class="guide-panel" id="guidePanel" role="dialog" aria-modal="true" aria-labelledby="guideTitle" tabindex="-1">
+    <header class="guide-head">
+      <div>
+        <p class="guide-kicker">缝囊 · 规则速查</p>
+        <h2 id="guideTitle">囊中图鉴</h2>
+      </div>
+      <button class="mini-btn" id="guideClose" type="button">合上</button>
+    </header>
+    <div class="guide-scroll" id="guideBody" tabindex="0" aria-label="图鉴正文"></div>
+  </section>
+</div>
+
+<!-- 布阵期间的词条囊 -->
+<div class="overlay" id="craftOverlay" hidden>
+  <section class="guide-panel craft-panel" id="craftPanel" role="dialog" aria-modal="true" aria-labelledby="craftTitle" tabindex="-1">
+    <header class="guide-head">
+      <div><p class="guide-kicker" id="craftKicker"></p><h2 id="craftTitle">词条囊</h2></div>
+      <button type="button" class="mini-btn" id="craftClose">合上</button>
+    </header>
+    <div class="guide-scroll craft-body" id="craftBody"></div>
+  </section>
+</div>
+
+<!-- 场间 / 通关结算 -->
+<div class="overlay result-overlay" id="resultOverlay" hidden>
+  <section class="result-panel" id="resultPanel" role="dialog" aria-modal="true" aria-labelledby="resultTitle" tabindex="-1">
+    <div class="result-stamp" id="resultStamp" aria-hidden="true">胜</div>
+    <p class="result-kicker" id="resultKicker"></p>
+    <h2 id="resultTitle">得胜</h2>
+    <p class="result-line" id="resultLine"></p>
+    <div class="result-rewards" id="resultRewards"></div>
+    <dl class="result-stats" id="resultStats"></dl>
+    <button class="btn result-btn" id="againBtn" type="button">选取奖励</button>
+  </section>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ═══════════════════════════════════════════════════════════════
+   《缝囊》六场冒险 · 全部可调数值集中在这里（CFG）
+   修改后保存并刷新页面，或在控制台修改 CFG 后调用 StitchBag.reset()。
+   ═══════════════════════════════════════════════════════════════ */
+const attack = (name,damage,hits=1) => ({name,kind:'attack',damage,hits});
+const guard = (name,armor) => ({name,kind:'guard',armor});
+const listen = () => ({name:'听线',kind:'listen',damage:3});
+const CFG = {
+  // 盘面：4 列 × 4 行，每格 64px
+  grid: { cols: 4, rows: 4, cell: 64 },
+
+  // 开局资源与默认摆放（r/c 从 0 起；affixes 最多 maxAffixSlots 个）
+  start: {
+    playerHp: 40,
+    playerArmor: 0,
+    coins: 0,
+    threads: 0,
+    pouch: [],  // 调试时可填 ['sharp', 'burning', 'weave', 'spring']
+    // 开局六件：银蝶、火石、猎刀 / 葫芦、绣衣、绣衣
+    // 默认就有一条“银蝶 → 火石 → 猎刀”的三连
+    layout: [
+      { type: 'butterfly', r: 1, c: 1, affixes: [] },
+      { type: 'firestone', r: 1, c: 2, affixes: [] },
+      { type: 'blade',     r: 1, c: 3, affixes: [] },
+      { type: 'gourd',     r: 2, c: 1, affixes: [] },
+      { type: 'armor',     r: 2, c: 2, affixes: [] },
+      { type: 'armor',     r: 2, c: 3, affixes: [] }
+    ]
+  },
+
+  // 试玩追加物品（r/c 可省略，会自动落到空格）。例如：
+  // devExtraItems: [{ type: 'blade', affixes: ['sharp', 'burning'] }]
+  devExtraItems: [],
+
+  // 物品固有效果（不随银蝶增幅的部分）
+  items: {
+    shears: {name:'燕尾剪', baseDamage:3, combo:4},
+    awl: {name:'破甲锥', baseDamage:4, pierce:6},
+    needle: {name:'挑火针', baseDamage:2, cap:4, per:2},
+    stove: {name:'暖手炉', baseArmor:2, step:2, cap:4},
+    shuttle: {name:'铁梭', baseDamage:2, cap:6},
+    clasp: {name:'铜扣', baseArmor:2, retain:4},
+    herb: {name:'药草包', heal:2, usesPerBattle:3, extra:2},
+    knot: {name:'同心结', baseDamage:2, cap:8},
+    silk: {name:'转角绫', baseArmor:2, corner:3},
+    dart: {name:'回纹镖', baseDamage:4, loop:5},
+    blade:     { name: '猎刀', baseDamage: 5, baseArmor: 0, badge: '' },
+    armor:     { name: '绣衣', baseDamage: 0, baseArmor: 3, badge: '' },
+    gourd:     { name: '葫芦', baseDamage: 0, baseArmor: 0, badge: '' },
+    firestone: { name: '火石', baseDamage: 0, baseArmor: 0, badge: '火' },
+    butterfly: { name: '银蝶', baseDamage: 0, baseArmor: 0, badge: '' }
+  },
+
+  // 葫芦：每场限用次数与单次回复量（取消回合限制）
+  gourd: { usesPerBattle: 2, heal: 6 },
+
+  // targets 同时用于筛选词条和图鉴说明。重复词条各占一槽，加成相加。
+  affixes: {
+    sharp:   { name: '锋利', char: '锋', value: 2, targets: ['needle','knot','blade','shears','awl','shuttle','dart'] },
+    burning: { name: '灼烧', char: '灼', value: 1, targets: ['blade','shears','awl','shuttle','dart'] },
+    spring:  { name: '回春', char: '春', value: 1, targets: ['gourd','herb'] },
+    weave:   { name: '厚织', char: '织', value: 2, targets: ['armor','clasp','silk','stove'] }
+  },
+
+  // 红线串联与触发规则
+  mechanics: {
+    maxAffixSlots: 2,                  // 每件物品默认纹槽数，暂不开放拆下
+    affixPouchLimit: 6,                // 只统计尚未装配的词条
+    maxChain: 3,                       // 开局一次红线最多串联几件物品（上下左右相邻、不可重复）
+    maxChainAfterStage2: 4,            // 第二场胜利后，串联上限升到 4 件
+    firestoneBurnToNextBlade: 2,       // 火石之后紧接猎刀时，猎刀附加的灼烧层数（取代旧的相邻加成）
+    butterflyEffectBonus: 2,           // 银蝶使下一件串到的物品效果 +2
+    lowHpRatio: 0.3                    // 气血低于该比例时血条变朱红并标“危”
+  },
+
+  // 六场冒险与三场速战。倍率按气血、单段伤害排列。
+  easy: false,
+  easyHp: 0.85,
+  stages: {
+    total: 6,
+    pool: ['hedgehog','frog','moth','beetle','fox','snail','spider'],
+    bosses: ['king','queen'],
+    quick: ['hedgehog','frog','moth'],
+    scales: [[1,1],[1,1],[1.15,1.1],[1.25,1.15],[1.4,1.25],[1,1]],
+    order: null,
+    finalMultiplier: 1.4,
+    chainUpgradeAfterStage: 2          // 第几场胜利后提升串联上限
+  },
+
+  // 敌人图鉴。行动表按顺序循环：
+  //   kind: attack（造成 damage 伤害，hits 省略为 1，多段攻击每段分别扣护甲与气血）
+  //         guard（获得 armor 护甲）| cleanse（清除自身全部灼烧）| charge（不攻击）
+  // 敌人护甲保留到它下次行动前，可挡猎刀等伤害；灼烧无视护甲，在敌人行动后结算
+  enemies: {
+    beetle:{name:'竹甲虫',epithet:'竹林精怪',desc:'翠竹为甲，锥尖可破',maxHp:52,
+      cycle:[guard('合甲',12),attack('冲撞',8),guard('合甲',12),attack('破竹',15)]},
+    fox:{name:'赤尾狐',epithet:'山火精怪',desc:'赤尾掠过，爪影成双',maxHp:38,
+      cycle:[attack('飞扑',9),attack('双爪',5,2),{name:'蓄势',kind:'charge'},attack('赤尾袭',18)]},
+    snail:{name:'露珠螺',epithet:'晨露精怪',desc:'灼烧时饮露仅回 2 血',maxHp:48,
+      cycle:[guard('缩壳',6),attack('撞击',7),{name:'饮露',kind:'drink',heal:8,scorched:2,limit:3,after:attack('撞击',7)},attack('重压',12)]},
+    spider:{name:'织网蛛',epithet:'密林精怪',desc:'听线时，串得越长越危险',maxHp:46,
+      cycle:[{name:'布网',kind:'charge'},listen(),attack('毒牙',8),listen()]},
+    king:{name:'百甲山君',epithet:'山主',desc:'半血后裂甲，攻势加快',maxHp:100,
+      cycle:[guard('铁甲',10),attack('扫尾',12),{name:'蓄力',kind:'charge'},attack('山崩',20)],
+      second:[guard('裂甲',6),attack('连撞',6,2),attack('扫尾',14),attack('山崩',20)]},
+    queen:{name:'千丝蛾母',epithet:'山主',desc:'半血后振翅听线',maxHp:90,
+      cycle:[attack('翼击',5,2),{name:'净粉',kind:'cleanse'},attack('丝舞',4,3),{name:'栖息',kind:'charge'}],
+      second:[attack('狂舞',5,3),listen(),{name:'净粉',kind:'cleanse'},attack('裂翼',18)]},
+    hedgehog: {
+      name: '叶背猬',
+      epithet: '山林精怪',
+      desc: '雾岭里背着枯叶的小精怪',
+      maxHp: 45,
+      cycle: [
+        { name: '扑咬', kind: 'attack', damage: 7 },
+        { name: '缩壳', kind: 'guard',  armor: 6 },
+        { name: '蓄力', kind: 'charge' },
+        { name: '重击', kind: 'attack', damage: 14 }
+      ]
+    },
+    frog: {
+      name: '石蛙',
+      epithet: '溪涧精怪',
+      desc: '蹲在青石上、背甲如岩的蛙',
+      maxHp: 50,
+      cycle: [
+        { name: '缩壳', kind: 'guard',  armor: 8 },
+        { name: '扑咬', kind: 'attack', damage: 6 },
+        { name: '缩壳', kind: 'guard',  armor: 8 },
+        { name: '重击', kind: 'attack', damage: 12 }
+      ]
+    },
+    moth: {
+      name: '雾蛾',
+      epithet: '夜雾精怪',
+      desc: '翅上抖落迷眼鳞粉的夜蛾',
+      maxHp: 40,
+      cycle: [
+        { name: '连扑', kind: 'attack', damage: 4, hits: 2 },
+        { name: '抖粉', kind: 'cleanse' },
+        { name: '乱舞', kind: 'attack', damage: 3, hits: 3 },
+        { name: '蓄力', kind: 'charge' }
+      ]
+    }
+  },
+
+  // 成长奖励：各类先抽一份，再从剩余候选加权抽取。同一轮不重复。
+  rewards: {
+    item: { blade:1, armor:1, gourd:1, butterfly:1, firestone:1,
+      shears:1, awl:1, needle:1, stove:1, shuttle:1, clasp:1, herb:1, knot:1, silk:1, dart:1 },
+    affix: { sharp: 1, burning: 1, spring: 1, weave: 1 }
+  },
+
+  // 物品稀有度先于同档物品权重抽取，词条不分档。
+  rarity: {
+    tiers: [
+      {name:'普通', types:['blade','armor','firestone','gourd','awl','herb']},
+      {name:'精良', types:['butterfly','shears','needle','stove','shuttle','silk']},
+      {name:'珍奇', types:['clasp','knot','dart']}
+    ],
+    adventure: [[70,30,0],[55,40,5],[45,45,10],[35,50,15],[25,55,20]],
+    quick: [[70,30,0],[35,50,15]]
+  },
+  // 首次歇脚、常路、险路。正数为花费，负数为获得。
+  encounters: {
+    stitch: ['山间绣娘','她抖开一幅靛布，问你要一朵刀花，还是一道护身纹。','loom','first',[
+      {title:'绣刀花',threads:2,affix:'sharp'}, {title:'补护纹',threads:2,affix:'weave'}]],
+    market: ['林间货郎','扁担两头的铜铃一响，林子里就亮起两盏灯。','stall','first',[
+      {title:'挑件趁手的',coins:4,pool:['awl','herb','blade']},{title:'买一卷红线',coins:3,threads:-2}]],
+    bag: ['遗落的行囊','石阶尽头有只旧背篓，底下压着一张发黄的字条。「请取一件。」','pack','first',[
+      {title:'掀开青布',pool:['armor','herb','gourd']},{title:'解开红绳',pool:['awl','blade','firestone']}]],
+    spring: ['月白药泉','泉眼旁搁着两只竹杯。医者说，苦的养身，甜的疗伤。','water','first',[
+      {title:'饮苦泉',max:4},{title:'煎一剂甜汤',coins:2,heal:15}]],
+    tree: ['断线古树','枝头垂着无数线尾。轻轻一抽，旧针脚便能松开。','tree','calm',[
+      {title:'解开一枚词条',unsew:true},{title:'结一枚平安扣',threads:3,affix:'weave'}]],
+    weaver: ['溪畔织坊','梭子来回，织工把一道道水纹收进了布里。','loom','calm',[
+      {title:'织一幅回纹',threads:3,pool:['shuttle','silk']},{title:'买下护身衣',coins:5,pool:['armor'],max:3}]],
+    clinic: ['雾里药庐','药炉的白烟顺着山墙爬上屋脊。掌柜还留着最后一包药。','house','calm',[
+      {title:'调一味回春散',threads:2,affix:'spring',heal:8},{title:'买一包山药',coins:5,pool:['herb'],heal:10}]],
+    ferry: ['渡口夜市','船家挑起一盏鱼灯。说出你囊里的一件东西，他便去舱底翻找。','boat','calm',[
+      {title:'寻一件搭档',coins:7,match:true},{title:'缝一面风帆',threads:3,max:5}]],
+    shrine: ['破败神龛','石像掌心有一缕红光，正随着你的脉搏明灭。','shrine','risk',[
+      {title:'以血还愿',blood:7,tier:2},{title:'奉上香火钱',coins:7,affix:'burning'}]],
+    kiln: ['余烬刀坊','铁匠揭了炉盖。火星飞上夜空，像一群惊起的赤蝶。','forge','risk',[
+      {title:'淬炼火器',coins:6,pool:['needle','stove']},{title:'以红线引火',threads:3,affix:'burning'}]],
+    web: ['千丝蝶窟','石隙里伏着一只银蝶。想带它走，得先解开缠身的茧。','tree','risk',[
+      {title:'以线换蝶',threads:4,pool:['butterfly']},{title:'割破指尖',blood:4,affix:'sharp',coins:-4}]],
+    tower: ['藏珍古塔','塔里没有楼梯，只有两根垂下来的绳索，一金一赤。','tower','risk',[
+      {title:'牵金索',coins:10,threads:3,tier:2},{title:'牵赤索',threads:3,match:true}]]
+  },
+  routes: {
+    2: [{name:'山寨小径'}, {name:'迷雾险径', scales:[1.25,1.15], floor:1}],
+    4: [{name:'古庙山道'}, {name:'幽林秘境', scales:[1.5,1.35], floor:2}]
+  },
+  synergy: {
+    factor:1.5, repeatGourd:0.6,
+    pairs:[['blade','shears'],['blade','awl'],['shears','awl'],['firestone','needle'],
+      ['firestone','stove'],['armor','shuttle'],['armor','clasp'],['clasp','shuttle'],
+      ['gourd','herb'],['gourd','knot'],['herb','knot'],['silk','dart'],['silk','shuttle']]
+  },
+  // 每场自动结算，与成长奖励分开
+  rules: {
+    rewardThreads: 2,
+    rewardCoins: 4,
+    coinsPerThread: 3,       // 预留给下一步：3 铜钱换 1 针线
+    healAfterBattle: 8,      // 每场胜利后回复气血（跨场保留，受上限截断）
+    burnDecayPerTurn: 1      // 每次灼烧结算后层数减少量
+  },
+
+  // 节奏（毫秒）。同时也写入 CSS 变量，动画时长与结算停顿共用一套数
+  timing: {
+    place: 120,          // 放下物品：下沉回位
+    stitch: 240,         // 红线三针依次缝上
+    hit: 160,            // 受击抖动
+    drop: 200,           // 布条从上方落下
+    strike: 260,         // 物品触发时图标轻跳
+    lunge: 240,          // 敌人扑咬前探
+    float: 650,          // 伤害 / 回复飘字停留
+    triggerStep: 380,    // 每件物品触发之间的停顿
+    enemyWindup: 400,    // 切到“对方出手”后的蓄势停顿
+    enemyRecover: 340,   // 每次敌人行动后的停顿
+    multiHitGap: 160,    // 多段攻击（连扑 / 乱舞）两段之间的停顿
+    rewardPause: 520     // 胜利 / 失败后到结算面板之间的停顿
+  }
+};
+
+/* ═══════════════════════════════════════════════════════════════
+   图标：猎刀、火石、绣衣、银蝶、葫芦的 SVG 路径完全沿用 v3 样张
+   ═══════════════════════════════════════════════════════════════ */
+// 布色主体、朱红印记与靛蓝镂纹
+function illustrated(body){
+  return `<svg viewBox="0 0 64 64" aria-hidden="true">${body}</svg>`;
+}
+function patchIcon(tone, shape, mark, cut = ''){
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#${tone}" fill-rule="evenodd" d="${shape}"/><path fill="none" stroke="#fae9c3" stroke-width="1.5" d="${shape}"/><path fill="#dc6339" d="${mark}"/><path fill="var(--deep)" fill-rule="evenodd" d="${cut}"/></svg>`;
+}
+const ICONS = {
+  shears: patchIcon('a4c6c4','M9 3Q26 9 35 31L48 44L42 49L21 26Z M55 3Q38 9 29 31L16 44L22 49L43 26Z M17 36a12 12 0 1 0 .1 0 M47 36a12 12 0 1 0 .1 0','M32 24l6 7-6 7-6-7Z','M17 42a6 6 0 1 0 .1 0 M47 42a6 6 0 1 0 .1 0'),
+  awl: patchIcon('dba864','M4 59L31 22L42 33Z M21 21L29 13L51 35L43 43Z M34 14L48 2L62 16L50 30Z','M30 13L39 9L55 25L51 34Z','M48 8l6 7-4 4-7-7Z'),
+  needle: patchIcon('e5cca3','M6 59L42 10Q55-2 60 9Q63 17 51 22Z','M12 35Q-1 23 19 6Q16 18 24 19L34 5Q36 23 21 28L22 17Z M32 50Q48 47 55 30Q61 52 32 58Z','M45 17l10-10 2 5-9 9Z'),
+  stove: patchIcon('c58954','M13 29V18Q32-11 51 18V29H46V19Q32-1 18 19V29Z M5 25H59V33H5Z M9 36H55L49 54H44V60H37V55H27V60H20V54H15Z','M32 19L42 29L32 39L22 29Z','M16 40h5v8h-5Z M43 40h5v8h-5Z M32 40l5 5-5 5-5-5Z'),
+  shuttle: patchIcon('77afb3','M3 58Q7 13 60 4Q53 54 3 58Z M16 46Q21 22 46 16Q39 41 16 46Z','M14 30L34 50L40 45L19 24Z M25 20L44 39L49 33L31 15Z'),
+  clasp: patchIcon('d19c51','M6 13L14 5H50L58 13V51L50 59H14L6 51Z M16 16V48H48V16Z M30 9H35V39L30 44Z','M2 26H24V38H2Z M40 26H62V38H40Z','M10 30h9v4h-9Z M45 30h9v4h-9Z'),
+  herb: patchIcon('8fb383','M29 30Q3 32 5 7Q27 7 29 30Z M34 25Q32 2 55 3Q54 25 34 25Z M19 29H45Q71 57 41 60H22Q-5 57 19 29Z','M14 24H50V32H14Z M31 53Q18 53 18 39Q31 39 31 53Z M32 50Q32 35 46 35Q46 50 32 50Z','M12 13L24 21L23 25Z M49 8L43 19L39 19Z'),
+  knot: patchIcon('f7c476','M32 1L59 28L32 55L5 28Z M32 10L14 28L32 46L50 28Z M19 47L26 51L22 63L11 61Z M45 47L38 51L42 63L53 61Z','M3 22L20 9L49 38L43 44L20 21L13 28L20 35L44 10L61 25L44 44L38 38L50 25L44 21L20 45L3 29Z'),
+  silk: patchIcon('87b8b4','M5 6H28V36H57V59H12L5 52Z','M9 10H15V47H54V54H9Z M19 8H26V29H19Z','M23 36l7 8-7 7-7-7Z M35 38h17v5H35Z'),
+  dart: patchIcon('b7d2cb','M31 2L62 30L34 62L2 34Z M31 13L13 34L34 51L51 30Z M30 19L44 31L33 45L19 33Z','M5 12L24 5L9 24Z M59 52L40 59L55 40Z M32 24L39 31L32 39L25 32Z'),
+
+  blade: illustrated(`<g transform="rotate(42 32 32)">
+    <path d="M26 42Q34 19 28-5Q46 6 39 42Z" fill="#92b8b7"/>
+    <path d="M29-3Q46 10 39 42L36 41Q40 12 29-3" fill="#fff0cc"/>
+    <path d="M30 38L34 16 33 37Z" fill="#345462"/>
+    <path d="M21 39H45L43 44H22ZM26 62H39V67H26Z" fill="#d49b4f"/>
+    <path d="M28 44H37V62H28Z" fill="#91392a"/>
+    <path d="M28 46L37 50M28 51L37 55M28 56L37 60" stroke="#eda866" stroke-width="2"/>
+    <path d="M24 43Q15 51 23 60M25 43Q17 54 18 59" fill="none" stroke="#ea6741" stroke-width="2.6"/>
+    </g>`),
+  firestone: illustrated(`<path fill="#dd5730" d="M31 42Q7 37 18 15L23 23Q34 18 30 1Q45 9 41 25L48 18Q56 36 31 42Z"/>
+    <path fill="#ffc364" d="M32 43Q16 35 28 24L28 30 36 16Q39 26 36 31L42 28Q40 40 32 43"/>
+    <path fill="#fff0bb" d="M27 38L33 30 36 40Z"/>
+    <path fill="#75959a" d="M2 49L13 34 28 40 30 55 12 59ZM32 53L36 39 48 33 62 47 51 57Z"/>
+    <path fill="#f7d9a8" d="M2 49L13 34 28 40 14 43ZM32 53L36 39 48 33 59 45 44 41Z"/>
+    <path fill="#344f58" d="M12 58L24 42 29 55ZM35 52L58 46 50 56Z"/>
+    <path fill="#ffd080" d="M9 18L13 27 7 25ZM50 5L48 14 54 10ZM57 24L61 21 58 30Z"/>`),
+  armor: illustrated(`<path fill="#7cb3b0" d="M21 5L4 14 2 33 15 36 18 27 14 56Q32 61 50 56L46 27 50 36 62 33 59 14 43 5 32 14Z"/>
+    <path fill="#e9d5a4" d="M20 5L25 3 32 15 39 3 45 6 21 35 17 33 29 19Z"/>
+    <path fill="#1b414e" d="M18 33L38 12 24 34ZM16 44L49 44 50 55Q34 60 15 55ZM3 24L17 28 15 36 2 33ZM47 27L61 24 62 33 50 36Z"/>
+    <path fill="#bc482d" d="M17 33L47 32 48 38 17 39ZM33 37L40 37 46 51 41 49Z"/>
+    <path d="M4 30L15 33M50 32L61 29M18 41L47 40M16 54Q33 58 49 54" fill="none" stroke="#f8d791" stroke-width="2"/>
+    <path fill="#e8b15e" d="M19 48l4-4 4 4-4 4ZM28 49l4-4 4 4-4 4ZM37 48l4-4 4 4-4 4ZM39 30l4-4 4 4-4 4Z"/>`),
+  butterfly: illustrated(`<g fill="none" stroke="#f5cf8b" stroke-width="1.7"><path d="M32 27Q32 10 21 6M32 24Q37 7 44 7"/></g>
+    ${[1,-1].map(s=>`<g transform="translate(32 0) scale(${s} 1)">
+      <path fill="#d7e6da" d="M2 28Q14 9 30 8Q31 29 18 33C31 46 17 52 14 51L12 61 9 50Q-1 48 2 28Z"/>
+      <path fill="#40818b" d="M4 31L25 14Q28 32 4 31ZM4 34Q25 35 18 44Q6 51 4 34Z"/>
+      <path fill="#1c4857" d="M6 30L19 20 15 28ZM8 36L16 39 12 44Z"/>
+      <circle cx="20" cy="23" r="3.1" fill="#f7e8bf"/><circle cx="12" cy="40" r="2.6" fill="#dc7743"/>
+      </g>`).join('')}
+    <path d="M32 19Q39 31 32 51Q25 31 32 19" fill="#f5c17a"/>`),
+  gourd: illustrated(`<g transform="rotate(12 30 32)">
+    <path fill="#ab6033" d="M24 3H36V12H24Z"/>
+    <path fill="#db9f46" d="M24 8Q8 20 22 30C-1 48 16 62 30 61C47 62 60 46 38 30Q52 20 36 8Z"/>
+    <path fill="#a6592b" d="M35 11Q47 19 36 30L32 30Q38 21 35 11ZM41 34Q62 58 27 60Q45 54 41 34Z"/>
+    <path d="M24 15Q19 19 21 23M20 38Q15 43 18 49" stroke="#ffe2a0" stroke-width="3" fill="none"/>
+    <path d="M20 28Q30 32 41 28L41 34Q32 37 20 33ZM38 31Q54 23 55 39L44 34 57 47 52 52Z" fill="#d64125"/>
+    <path d="M29 38L38 46 30 55 22 47Z" fill="#673d2c"/><path d="M29 42L34 46 30 51 26 47Z" fill="#ffdfa3"/>
+    </g>`)
+};
+
+/* ═══════════════════════════════════════════════════════════════
+   敌人剪影：128×128 镂版画法，沿用叶背猬的布料剪影 + 镂空纹样 + 虚线地线
+   ═══════════════════════════════════════════════════════════════ */
+function beast(tone, body, carving, spots){
+  return `<path fill="#${tone}" stroke="#efdaaf" stroke-width="1.2" d="${body}"/><path fill="none" stroke="var(--deep)" stroke-width="3" d="${carving}"/><path fill="var(--deep)" d="${spots}"/>`;
+}
+const ENEMY_ART = {
+  beetle: beast('95b99a','M35 93Q6 43 53 20L53 2L64 16L75 2V20Q122 43 93 93L115 115L96 108L83 99Q64 117 45 99L32 108L13 115Z M15 79L1 59L31 69V80Z M113 79L127 59L97 69V80Z','M30 49Q64 33 98 49M27 66Q64 50 101 66M32 84Q64 68 96 84M64 43V106','M46 29l9 4-4 5Z M82 29l-9 4 4 5Z'),
+  fox: `
+    <path fill="#e77440" d="M62 93Q82 107 81 77L77 82Q70 56 87 40L83 52Q102 35 103 6C111 25 125 32 121 58L126 52Q129 103 92 110L65 104Z"/>
+    <path fill="#ffe5b4" d="M84 49Q104 32 103 6Q114 25 120 39L111 32 116 50 105 43 104 55 99 43 91 51 93 42Z"/>
+    <path d="M87 94Q115 82 115 57M91 79Q91 66 98 58M105 82L116 78M86 69L82 58" stroke="#863b29" fill="none" stroke-width="2.6"/>
+    <path fill="#a43e2a" d="M28 74L20 119H34L46 81 81 112 91 105 78 81 55 63Z"/>
+    <path fill="#ec7942" d="M4 66L23 53 15 18 41 37 65 16 59 53 66 60 61 60Q94 83 95 107L103 119H83L65 94 47 102 43 121H28L35 112 32 81Z"/>
+    <path fill="#ffe8b6" d="M4 66L23 60 33 63 42 57 55 56 45 69 53 68 42 78 52 76 40 90 38 104 32 88 23 91 25 80 18 82 20 75Z"/>
+    <path fill="#242e34" d="M4 66L14 64 11 72ZM22 30L33 41 26 45ZM58 30L53 48 47 42ZM20 54L34 56 29 61ZM42 54L53 47 48 54ZM29 121L35 111 44 110 43 121ZM80 111L95 109 103 119 83 119Z"/>
+    <path fill="#863c2b" d="M35 38L40 43 38 52ZM56 61L66 68 57 68 49 73ZM70 76L81 88 75 86 78 96Z"/>
+    <path d="M23 48L32 51M39 56L44 48M48 90L61 78M54 91L65 84M77 100L85 102" fill="none" stroke="#ffca86" stroke-width="2"/>
+    <path d="M13 69L1 74M16 71L6 80" stroke="#ffe3a7" fill="none" stroke-width="1.5"/>`,
+  snail: beast('e2bb7d','M18 71L6 37L13 35L26 62L39 32L45 36L34 72Q64 119 120 105L126 116H19Q3 106 18 71Z M47 67a37 38 0 1 0 74 0a37 38 0 1 0-74 0','M111 79Q81 115 58 76Q49 38 89 39Q126 54 94 81Q68 98 68 64Q73 50 89 57Q103 69 84 70M25 101Q40 115 77 111','M18 75h6v6h-6Z'),
+  spider: beast('d39563','M39 53Q30 6 64 7Q98 6 89 53L114 29L127 55L111 42L94 64L121 61L128 90L115 71L94 79L116 91L111 119L105 98L80 89L73 114L64 99L55 114L48 89L23 98L17 119L12 91L34 79L13 71L0 90L7 61L34 64L17 42L1 55L14 29Z','M44 50L64 21L84 50L64 61ZM64 21V58M44 50L84 50','M44 69l13 4-3 8-9-5Z M84 69l-13 4 3 8 9-5Z'),
+  king: beast('d99b4c','M1 90L14 64L7 47L28 50L28 30L46 37L61 16L76 32L99 24L99 43L121 41L112 70L127 83L109 94L122 108L89 104L96 121H72L66 104H46L40 121H18L25 99Z','M31 55L50 49L57 62L70 46L87 51L96 71L112 60M40 75L57 62L73 79L96 71L104 93M24 89L39 82M48 91L58 79L70 96M78 93L89 83L94 96','M16 75l13-5-5 10Z M60 1l7 7-7 7-7-7Z'),
+  queen: beast('91bdbe','M60 43L42 16L57 25L64 4L71 25L86 16L68 43L113 13Q141 33 112 68Q126 102 89 102L77 88L64 122L51 88L39 102Q2 102 16 68Q-13 33 15 13Z M20 91H24V121H20Z M104 91H108V121H104Z','M10 40L47 55L24 68L42 87M118 40L81 55L104 68L86 87M54 45L52 83M74 45L76 83M56 68H72M57 79H71M59 90H69','M20 25l16 13-13 2Z M108 25L92 38l13 2Z M27 73l8 13-15 1Z M101 73l-8 13 15 1Z M58 51h12v6H58Z'),
+
+  // 叶背猬
+  hedgehog: `
+    <g fill="#a6b878">
+      <path d="M34 72 Q18 58 22 38 Q40 42 46 68 Z"/>
+      <path fill="#edb657" d="M42 67 Q34 38 52 20 Q70 34 62 67 Z"/>
+      <path d="M58 65 Q62 34 82 24 Q92 44 78 69 Z"/>
+      <path fill="#d57b3c" d="M76 69 Q86 42 108 40 Q108 60 92 77 Z"/>
+      <path d="M92 77 Q110 65 124 75 Q114 89 98 89 Z"/>
+    </g>
+    <g fill="none" stroke="var(--deep)" stroke-width="2.8" stroke-linecap="square">
+      <path d="M37 65 Q32 52 27 43"/>
+      <path d="M53 62 Q52 44 57 30"/>
+      <path d="M72 65 Q78 48 86 36"/>
+      <path d="M91 74 Q99 63 107 55"/>
+      <path d="M99 82 Q111 76 119 77"/>
+    </g>
+    <path fill="var(--cloth)" d="M10 92 C14 83 24 77 36 75 C48 70 64 70 78 74 C96 74 110 81 115 92 C120 103 110 114 94 117 C78 120 56 120 42 116 C28 112 16 103 10 92 Z"/>
+    <path fill="var(--cloth)" d="M42 113 40 122 55 122 56 114 Z M82 114 80 122 96 122 97 113 Z"/>
+    <circle cx="31" cy="85" r="3" fill="var(--deep)"/>
+    <circle cx="12" cy="92" r="2.4" fill="var(--deep)"/>
+    <path d="M16 95 Q21 98 26 95" fill="none" stroke="var(--deep)" stroke-width="2.2" stroke-linecap="square"/>
+    <path d="M58 88 C68 80 88 82 94 92 C100 104 84 112 70 105 C62 100 64 90 74 89 C82 88 88 95 82 99 C77 102 72 98 75 94" fill="none" stroke="var(--deep)" stroke-width="3" stroke-linecap="square"/>
+    <g fill="var(--deep)">
+      <circle cx="104" cy="98" r="2.4"/><circle cx="108" cy="106" r="2"/><circle cx="56" cy="108" r="2"/>
+    </g>
+    <path d="M18 124 H110" fill="none" stroke="var(--indigo)" stroke-width="3" stroke-dasharray="7 5"/>`,
+  // 石蛙：圆蹲如石的蛙，背上有石纹与裂纹
+  frog: `
+    <g fill="#9ab898">
+      <path d="M18 100 C10 80 20 58 42 50 C48 38 62 32 76 36 C92 32 108 46 106 62 C118 74 118 92 110 102 C104 114 86 120 62 120 C40 120 26 112 18 100 Z"/>
+      <path d="M32 60 C28 44 42 32 56 38 C62 40 64 46 62 52 Z"/>
+      <path d="M96 60 C100 44 86 32 72 38 C66 40 64 46 66 52 Z"/>
+      <path d="M20 104 C10 112 12 122 26 122 L44 122 C42 114 38 108 32 104 Z"/>
+      <path d="M108 104 C118 112 116 122 102 122 L84 122 C86 114 90 108 96 104 Z"/>
+    </g>
+    <g fill="none" stroke="var(--deep)" stroke-width="3" stroke-linecap="square">
+      <path d="M46 86 C54 74 74 74 82 86 C88 98 74 108 62 102 C54 98 54 88 64 86 C72 85 76 92 70 96"/>
+      <path d="M92 62 L100 68 L94 76"/>
+      <path d="M36 64 L30 72 L36 78"/>
+      <path d="M24 94 Q62 106 102 94"/>
+    </g>
+    <circle cx="47" cy="48" r="3.4" fill="var(--deep)"/>
+    <circle cx="81" cy="48" r="3.4" fill="var(--deep)"/>
+    <g fill="var(--deep)">
+      <circle cx="58" cy="110" r="2.2"/><circle cx="70" cy="112" r="2"/>
+    </g>
+    <path d="M14 124 H114" fill="none" stroke="var(--indigo)" stroke-width="3" stroke-dasharray="7 5"/>`,
+  // 雾蛾：展翅夜蛾，翅上圆斑与翅脉，头顶双触角
+  moth: `
+    <g fill="#b4d4cc">
+      <path d="M60 62 C46 30 20 12 8 24 C2 34 12 54 34 64 C44 68 54 68 60 64 Z"/>
+      <path d="M68 62 C82 30 108 12 120 24 C126 34 116 54 94 64 C84 68 74 68 68 64 Z"/>
+      <path d="M58 70 C40 68 22 82 26 98 C30 112 50 110 62 88 Z"/>
+      <path d="M70 70 C88 68 106 82 102 98 C98 112 78 110 66 88 Z"/>
+      <path d="M64 36 C58 36 56 48 58 60 C54 78 58 102 64 112 C70 102 74 78 70 60 C72 48 70 36 64 36 Z"/>
+      <path d="M61 38 Q52 22 40 18 M67 38 Q76 22 88 18" fill="none" stroke="var(--cloth)" stroke-width="3" stroke-linecap="square"/>
+    </g>
+    <g fill="none" stroke="var(--deep)" stroke-width="2.6" stroke-linecap="square">
+      <path d="M56 58 Q38 40 16 32"/>
+      <path d="M72 58 Q90 40 112 32"/>
+      <path d="M38 76 Q36 84 40 90"/>
+      <path d="M90 76 Q92 84 88 90"/>
+    </g>
+    <g fill="var(--deep)">
+      <circle cx="28" cy="38" r="5"/><circle cx="100" cy="38" r="5"/>
+      <circle cx="42" cy="52" r="2.6"/><circle cx="86" cy="52" r="2.6"/>
+      <circle cx="44" cy="92" r="4"/><circle cx="84" cy="92" r="4"/>
+      <path d="M60 64 H68 M59 74 H69 M60 84 H68"/>
+    </g>
+    <path d="M16 124 H112" fill="none" stroke="var(--indigo)" stroke-width="3" stroke-dasharray="7 5"/>`
+};
+
+// 镂版上的第二层套色。对称甲片、翅纹与刻痕共用一块翻版。
+function mirrorPrint(pattern){
+  return pattern+`<g transform="translate(128 0) scale(-1 1)">${pattern}</g>`;
+}
+ENEMY_ART.beetle += mirrorPrint(`<path fill="#284850" d="M33 48Q39 21 61 21L61 39Q44 40 33 48M29 72L38 88 50 96 43 91Z"/>
+ <path fill="#edd79b" d="M41 29L56 31 49 36ZM41 50L58 46 56 51 48 55ZM45 68L60 63 59 70 52 74ZM47 86L58 81 59 92Z"/>
+ <path d="M31 52L37 61M34 68L40 77M60 93L60 102" stroke="#44645b" stroke-width="2"/>`);
+ENEMY_ART.hedgehog += `<path d="M31 55L40 53M35 60L29 58M54 40L48 33M55 46L61 41M78 44L75 35M76 55L84 49M94 67L92 55M100 61L104 63M40 81L47 88M47 80L52 85M38 105L51 111" stroke="#754531" stroke-width="2" fill="none"/><path fill="#be5832" d="M28 91L42 89 37 95ZM63 91L73 83 64 95Z"/>`;
+ENEMY_ART.frog += mirrorPrint(`<path fill="#506b53" d="M33 62Q41 49 57 59L53 64 43 61ZM22 86L30 81 37 88 28 91ZM30 107L45 111 38 118Z"/>
+ <circle cx="46" cy="48" r="9" fill="#f1c665"/><path fill="#192e33" d="M39 48Q46 41 55 48Q45 54 39 48"/>
+ <path stroke="#f7d9a9" stroke-width="3" fill="none" d="M40 71L53 69M40 86L44 82M53 109L47 105"/>`);
+ENEMY_ART.moth += mirrorPrint(`<path fill="#4f767d" d="M10 26L34 38 30 43 50 59Q18 53 10 26ZM30 90Q34 77 53 76L43 101Z"/><circle cx="31" cy="46" r="7" fill="#efb265"/><circle cx="31" cy="46" r="4" fill="#263f47"/><circle cx="42" cy="87" r="5" fill="#ffdb90"/><path d="M13 25L26 29M27 57L35 60M47 94L39 102" fill="none" stroke="#fcdda3" stroke-width="2.4"/>`);
+ENEMY_ART.snail += `<path d="M51 63Q54 31 92 31L71 36 69 43 59 46ZM53 75Q72 113 108 88L100 98 78 103 65 97Z" fill="#bb5a30"/>
+ <path fill="#fff0c1" d="M72 70Q74 54 91 62Q78 61 72 70M85 48L97 45 108 57 96 52ZM30 95L64 110 35 103Z"/><g stroke="#e5eee0" fill="#7db6bc" stroke-width="1.5"><circle cx="10" cy="35" r="6"/><circle cx="42" cy="31" r="5"/><path d="M79 10Q62 29 79 30Q92 29 79 10"/></g>`;
+ENEMY_ART.spider += mirrorPrint(`<path fill="#9d3a25" d="M62 29L50 47H62ZM49 88L63 94 55 102Z"/><path fill="#ffe7a9" d="M41 36L51 20 57 20ZM27 57L16 35 24 42ZM30 67L10 65 17 68ZM21 91L32 83 25 92Z"/><circle cx="58" cy="65" r="3" fill="#122c34"/>`);
+ENEMY_ART.king += `<path fill="#73412a" d="M32 39L50 45 37 48ZM51 39L61 23 72 36 59 52ZM72 39L94 32 87 47ZM90 52L115 47 99 64ZM43 78L56 69 66 79 57 75ZM73 83L94 77 99 86 87 81Z"/>
+ <path fill="#ffe9af" d="M21 61L40 63 36 67 14 67ZM47 109L53 120 60 107ZM111 68L125 82 108 76ZM52 92L58 84 64 92ZM77 59L86 67 75 72 66 63Z"/>
+ <path d="M50 46L61 34 67 40M80 41L91 35M99 53L108 51M14 87L30 80M69 50L86 55" stroke="#ffe993" fill="none" stroke-width="2"/>`;
+ENEMY_ART.queen += mirrorPrint(`<path fill="#fcdf93" d="M18 19L46 43 34 41ZM11 47L38 56 26 62ZM25 93L38 90 49 77 46 95 34 101ZM48 25L57 30 62 42Z"/>
+ <path fill="#224750" d="M17 46L40 56 19 63ZM29 66L48 56 44 77Z"/><circle cx="24" cy="55" r="4" fill="#d56a39"/><circle cx="36" cy="80" r="6" fill="#f5c177"/><circle cx="36" cy="80" r="3" fill="#66352e"/><path d="M21 100L22 118M57 31L63 16 64 23" stroke="#fed59b" stroke-width="3"/>`);
+
+// 音效占位：留空，以后可填银饰轻响、木叶声等
+const SFX = {
+  place(){},
+  stitch(){},
+  hit(){},
+  coin(){},
+  win(){}
+};
+
+/* ═══════════════════════════════════════════════════════════════
+   基础工具
+   ═══════════════════════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const prefersReduced = () => reduceQuery.matches;
+const wait = ms => new Promise(resolve => setTimeout(resolve, prefersReduced() ? 0 : ms));
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function cnNum(n){
+  const d = ['零','一','二','三','四','五','六','七','八','九'];
+  if (n <= 0) return '零';
+  if (n < 10) return d[n];
+  if (n < 20) return '十' + (n % 10 ? d[n % 10] : '');
+  if (n < 100) return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : '');
+  return String(n);
+}
+function fmtNum(v){ return Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10); }
+
+/* ═══════════════════════════════════════════════════════════════
+   规则文案（由 CFG 生成，调数值后图鉴会同步）
+   ═══════════════════════════════════════════════════════════════ */
+function medicine(type){
+  return type === 'gourd' ? CFG.gourd : CFG.items[type]?.usesPerBattle ? CFG.items[type] : null;
+}
+function specialText(type){
+  const d = CFG.items[type];
+  switch(type){
+    case 'shears': return `紧接直接攻击后伤害 +${d.combo}，被挡也算`;
+    case 'awl': return `攻击前移除最多 ${d.pierce} 敌甲`;
+    case 'needle': return `消耗至多 ${d.cap} 灼烧，每层追加 ${d.per} 穿甲伤害`;
+    case 'stove': return `敌人每 ${d.step} 灼烧加 1 甲，最多加 ${d.cap}`;
+    case 'shuttle': return `每点我方护甲加 1 伤害，最多加 ${d.cap}`;
+    case 'clasp': return `剩甲前 ${d.retain} 点全留，余量减半，不叠加`;
+    case 'herb': return `紧接的葫芦多回 ${d.extra}`;
+    case 'knot': return `本链此前每回 1 血加 1 伤害，最多加 ${d.cap}`;
+    case 'silk': return `红线在此转弯时护甲 +${d.corner}`;
+    case 'dart': return `至少四件，链尾与链首相邻时伤害 +${d.loop}`;
+    default: return '';
+  }
+}
+function intrinsicText(type){
+  const d = CFG.items[type];
+  if (specialText(type)){
+    const effect = d.baseDamage ? `伤害 ${d.baseDamage}` : d.baseArmor ? `护甲 +${d.baseArmor}` : `回复 ${d.heal}，每场 ${d.usesPerBattle} 次`;
+    return effect + '，' + specialText(type);
+  }
+  const m = CFG.mechanics, g = CFG.gourd;
+  switch(type){
+    case 'blade': return `造成 ${fmtNum(CFG.items.blade.baseDamage)} 伤害`;
+    case 'armor': return `获得 ${fmtNum(CFG.items.armor.baseArmor)} 护甲`;
+    case 'gourd': return `回复 ${fmtNum(g.heal)} 气血，每只每场可用 ${g.usesPerBattle} 次`;
+    case 'firestone': return `紧接在猎刀之前时，让猎刀附加 ${fmtNum(m.firestoneBurnToNextBlade)} 层灼烧`;
+    case 'butterfly': return `使下一件串到的物品效果 +${fmtNum(m.butterflyEffectBonus)}`;
+    default: return '';
+  }
+}
+function affixShortText(key, value){
+  switch(key){
+    case 'sharp': return `伤害 +${fmtNum(value)}`;
+    case 'burning': return `灼烧 +${fmtNum(value)} 层`;
+    case 'spring': return `回复量 +${fmtNum(value)}`;
+    case 'weave': return `护甲 +${fmtNum(value)}`;
+    default: return '';
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   冒险场次与敌人数值
+   ═══════════════════════════════════════════════════════════════ */
+function rollRunOrder(){
+  const total = Math.max(1, Math.round(CFG.stages.total));
+  const fixed = CFG.stages.order;
+  if (Array.isArray(fixed) && fixed.length >= total && fixed.slice(0, total).every(k => CFG.enemies[k])){
+    return fixed.slice(0, total);
+  }
+  const keys = (total === 3 ? CFG.stages.quick : CFG.stages.pool).filter(k => CFG.enemies[k]);
+  for (let i = keys.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [keys[i], keys[j]] = [keys[j], keys[i]];
+  }
+  if (total === 3) return keys.slice(0,3);
+  const bosses = CFG.stages.bosses;
+  return [...keys.slice(0,total-1), bosses[Math.floor(Math.random()*bosses.length)]];
+}
+// 分支与主路共用七只精怪，每只只占一个节点。看图和返回不重抽。
+function planRun(){
+  state.runOrder = rollRunOrder();
+  state.routes = {};
+  state.stops = {};
+  state.visit = null;
+  if (CFG.stages.total !== 6) return;
+  const pickStop = group => {
+    const used = Object.values(state.stops).flat();
+    return randomEntry(Object.keys(CFG.encounters).filter(k=>CFG.encounters[k][3]===group && !used.includes(k)));
+  };
+  state.stops[0] = [pickStop('first')];
+  for (const i of [2,4]) state.stops[i] = [pickStop('calm'),pickStop('risk')];
+  const reserve = CFG.stages.pool.filter(key=>!state.runOrder.includes(key));
+  if (Math.random() < 0.5) reserve.reverse();
+  for (const i of [2,4]){
+    state.routes[i] = {keys:[state.runOrder[i],reserve.pop()],choice:null};
+  }
+}
+function buildEnemyDef(stageIndex, branch = state.routes[stageIndex]?.choice){
+  const key = state.routes[stageIndex]?.keys[branch] || state.runOrder[stageIndex];
+  const route = state.routes[stageIndex] && CFG.routes[stageIndex][branch];
+  const base = CFG.enemies[key] || Object.values(CFG.enemies)[0];
+  const st = CFG.stages;
+  const final = st.finalMultiplier;
+  const [hpMult, atkMult] = base.second ? [1,1] : st.total === 3
+    ? (stageIndex === 2 ? [final,final] : [1,1]) : (route?.scales || st.scales[stageIndex]);
+  function scale(act){
+    const a = {...act};
+    if (act.kind === 'attack') a.damage = Math.round(act.damage*atkMult);
+    if (act.kind === 'listen') a.mult = atkMult;
+    if (act.after) a.after = scale(act.after);
+    return a;
+  }
+  return {...base, key, maxHp:enemyHealth(base.maxHp*hpMult), boosted:hpMult !== 1,
+    cycle:base.cycle.map(scale), second:base.second?.map(scale)};
+}
+function enemyHealth(hp){
+  return Math.max(1,Math.round(hp*(CFG.easy ? CFG.easyHp : 1)));
+}
+function createEnemy(def){
+  const maxHp = Math.max(1, Math.round(def.maxHp));
+  return { maxHp, hp: maxHp, armor: 0, burn: 0, drinks:0, phaseStart:1 };
+}
+function stageLabel(){
+  return `第${cnNum((state ? state.stageIndex : 0) + 1)}场`;
+}
+const isLastStage = () => state.stageIndex >= CFG.stages.total - 1;
+// 第 turn 回合（从 1 起）敌人将执行的行动
+function getEnemyAction(turn){
+  const cyc = state.enemyDef.cycle || [];
+  if (!cyc.length) return { name: '静观', kind: 'charge' };
+  const act = cyc[(turn-state.enemy.phaseStart) % cyc.length];
+  return act.kind === 'drink' && state.enemy.drinks >= act.limit ? act.after : act;
+}
+function listenDamage(act,n){ return Math.round(act.damage*n*(act.mult || 1)); }
+const hitCount = act => Math.max(1, Math.round((act && act.hits) || 1));
+function actionValueText(act){
+  if (!act) return '';
+  if (act.kind === 'listen'){
+    const n = threadDrag?.active ? threadDrag.chain.length : state.chain.length || state.listening;
+    return n ? `${listenDamage(act,n)}` : `${listenDamage(act,1)}–${listenDamage(act,state.maxChain)}`;
+  }
+  if (act.kind === 'drink') return `回复 ${state.enemy.burn ? act.scorched : act.heal}`;
+  if (act.kind === 'attack'){
+    const hits = hitCount(act);
+    return hits > 1 ? `${fmtNum(act.damage)}×${hits}` : fmtNum(act.damage);
+  }
+  if (act.kind === 'guard') return `护甲 +${fmtNum(act.armor)}`;
+  if (act.kind === 'cleanse') return '清灼烧';
+  return '不攻击';
+}
+function actionCycleText(act){
+  if (act.kind === 'listen') return `听线（每件 ${act.damage} 伤害）`;
+  if (act.kind === 'drink') return `饮露（回复 ${act.heal}，灼烧时仅 ${act.scorched}，${act.limit} 次后改撞击）`;
+  if (act.kind === 'attack'){
+    const hits = hitCount(act);
+    return hits > 1 ? `${act.name} ${fmtNum(act.damage)}×${hits}` : `${act.name} ${fmtNum(act.damage)}`;
+  }
+  if (act.kind === 'guard') return `${act.name}（获得 ${fmtNum(act.armor)} 护甲）`;
+  if (act.kind === 'cleanse') return `${act.name}（清除自身灼烧）`;
+  return `${act.name}（不攻击）`;
+}
+function cycleNames(){
+  return (state.enemyDef.cycle || []).map(a => a.name).join(' → ');
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   DOM 引用与运行时状态
+   ═══════════════════════════════════════════════════════════════ */
+const els = {
+  game: $('game'),
+  turnRibbon: $('turnRibbon'), stageNo: $('stageNo'), stageTotal: $('stageTotal'),
+  coinWrap: $('coinWrap'), coinNum: $('coinNum'), guideBtn: $('guideBtn'),
+  enemyPanel: $('enemyPanel'), enemyFigure: $('enemyFigure'), enemyArt: $('enemyArt'), enemyName: $('enemyName'),
+  enemyKind: $('enemyKind'), enemyDesc: $('enemyDesc'),
+  enemyHp: $('enemyHp'), enemyHpFill: $('enemyHpFill'), enemyHpText: $('enemyHpText'),
+  burnBadge: $('burnBadge'), enemyArmorBadge: $('enemyArmorBadge'), enemyFloatLayer: $('enemyFloatLayer'),
+  intentLabel: $('intentLabel'), intentAct: $('intentAct'), intentPip: $('intentPip'),
+  intentName: $('intentName'), intentValue: $('intentValue'),
+  logList: $('logList'),
+  bagEl: $('bag'), inspect: $('inspect'),
+  playerVitals: $('playerVitals'), playerHp: $('playerHp'), playerHpFill: $('playerHpFill'),
+  playerHpText: $('playerHpText'), playerDanger: $('playerDanger'),
+  armorBadge: $('armorBadge'), armorText: $('armorText'),
+  actionBtns: $('actionBtns'), fightBtn: $('fightBtn'), sewBtn: $('sewBtn'),
+  chainBar: $('chainBar'), chainMain: $('chainMain'), chainSub: $('chainSub'),
+  playerFloatLayer: $('playerFloatLayer'), action: $('action'),
+  guideOverlay: $('guideOverlay'), guidePanel: $('guidePanel'), guideClose: $('guideClose'), guideBody: $('guideBody'),
+  craftOverlay: $('craftOverlay'), craftPanel: $('craftPanel'), craftClose: $('craftClose'),
+  craftKicker: $('craftKicker'), craftTitle: $('craftTitle'), craftBody: $('craftBody'),
+  resultOverlay: $('resultOverlay'), resultPanel: $('resultPanel'), resultStamp: $('resultStamp'),
+  resultKicker: $('resultKicker'), resultTitle: $('resultTitle'), resultLine: $('resultLine'),
+  resultRewards: $('resultRewards'), resultStats: $('resultStats'), againBtn: $('againBtn'),
+  canvas: $('stitchCanvas')
+};
+const ctx = els.canvas.getContext('2d');
+const cells = [];
+
+let state = null;
+let drag = null;                 // 战前摆放拖拽 { uid, pointerId, startX, startY, active, cell, ghost, targetIdx, size }
+let threadDrag = null;           // 战斗红线拖拽 { pointerId, chain:[uid...], startX, startY, pointerX, pointerY, active, cell }
+let suppressClickUntil = 0;      // 拖拽结束后抑制紧随其后的 click
+let lastFocusedBeforeGuide = null;
+let floatSeq = 0;
+let burnBumpTimer = 0, enemyHitTimer = 0, enemyLungeTimer = 0, playerHitTimer = 0;
+let chainAnim = null, chainAnimRaf = 0;
+
+/* ═══════════════════════════════════════════════════════════════
+   盘面分析
+   ═══════════════════════════════════════════════════════════════ */
+const totalCells = () => CFG.grid.cols * CFG.grid.rows;
+const inBounds = idx => Number.isInteger(idx) && idx >= 0 && idx < totalCells();
+const indexOf = (r, c) => r * CFG.grid.cols + c;
+
+// 上下左右相邻格
+function neighborsOf(pos){
+  const cols = CFG.grid.cols, rows = CFG.grid.rows;
+  const r = Math.floor(pos / cols), c = pos % cols;
+  const out = [];
+  if (r > 0) out.push(pos - cols);
+  if (r < rows - 1) out.push(pos + cols);
+  if (c > 0) out.push(pos - 1);
+  if (c < cols - 1) out.push(pos + 1);
+  return out;
+}
+function itemAtPos(pos, info){
+  if (info && info.occ) return info.occ.get(pos) || null;
+  return state.items.find(it => it.pos === pos) || null;
+}
+function itemByUid(uid){ return state.items.find(it => it.uid === uid) || null; }
+function cellForUid(uid){
+  const it = itemByUid(uid);
+  return it ? cells[it.pos] || null : null;
+}
+
+// 未知或不适用的词条不占槽。按配置顺序保留有效词条。
+function validAffixKeys(type, keys){
+  if (!Array.isArray(keys)) return [];
+  return keys.filter(key => typeof key === 'string' && CFG.affixes[key]?.targets?.includes(type))
+    .slice(0, Math.max(0, CFG.mechanics.maxAffixSlots));
+}
+
+// 细看与出手共用同一份数值。银蝶、火石的临时加成在出手时另算。
+function itemEffects(type, own){
+  const base = CFG.items[type];
+  const sum = key => own.reduce((n, a) => n + (a.key === key ? a.value : 0), 0);
+  return {
+    damage: (base.baseDamage || 0) + sum('sharp'),
+    armor: (base.baseArmor || 0) + sum('weave'),
+    heal: (medicine(type)?.heal || 0) + sum('spring'),
+    burn: sum('burning')
+  };
+}
+
+function analyzeBoard(){
+  const occ = new Map();
+  for (const it of state.items) occ.set(it.pos, it);
+  const byUid = new Map();
+  for (const it of state.items){
+    const own = validAffixKeys(it.type, it.affixes).map(key => ({ key, value: CFG.affixes[key].value }));
+    byUid.set(it.uid, { item: it, own, effects: itemEffects(it.type, own) });
+  }
+  const all = uid => {
+    const node = byUid.get(uid);
+    return node ? node.own.slice() : [];
+  };
+  return { occ, byUid, all };
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   文案：格子细看 / 底部提示
+   ═══════════════════════════════════════════════════════════════ */
+function grade(type){
+  return Math.max(0, CFG.rarity.tiers.findIndex(t => t.types.includes(type)));
+}
+function gradeTag(type){
+  const level = grade(type);
+  return `<span class="grade g${level}">${CFG.rarity.tiers[level].name}</span>`;
+}
+function gradeStitches(type){
+  const level = grade(type);
+  return `<span class="rank-mark g${level}" aria-hidden="true">${'<i></i>'.repeat(level+1)}</span>`;
+}
+function describeItem(uid, infoOverride){
+  const info = infoOverride || state.boardInfo || (state.boardInfo = analyzeBoard());
+  const it = itemByUid(uid);
+  const node = info.byUid.get(uid);
+  if (!it || !node) return '';
+  const fx = node.effects;
+  let text = intrinsicText(it.type);
+  if (fx.damage){
+    text = `伤害 ${fmtNum(fx.damage)}` + (fx.burn ? `，灼烧 ${fmtNum(fx.burn)} 层` : '');
+  } else if (fx.armor){
+    text = `护甲 +${fmtNum(fx.armor)}`;
+  } else if (medicine(it.type)){
+    text = it.usesLeft > 0
+      ? `余 ${it.usesLeft}/${medicine(it.type).usesPerBattle} 次，回复 ${fmtNum(fx.heal)} 气血`
+      : '本场已用尽，无法回复';
+  }
+  if (specialText(it.type) && it.usesLeft !== 0) text += "，" + specialText(it.type);
+  const names = node.own.map(a => CFG.affixes[a.key].name);
+  return `${CFG.items[it.type].name}〔${CFG.rarity.tiers[grade(it.type)].name}〕${text}${names.length ? '（' + names.join('、') + '）' : ''}。`;
+}
+
+function hintText(){
+  switch(state.phase){
+    case 'prep': return state.stageIndex > 0
+      ? `两场之间：先自由整理背包，摆好点「开打」迎战${state.enemyDef.name}。`
+      : '战前可自由摆放：拖动或点选换位，摆好点「开打」。';
+    case 'player': return `按住物品拖出红线：相邻串联，最多 ${state.maxChain} 件，松手触发。`;
+    case 'resolving': return '红线牵引，物品按串联顺序依次触发……';
+    case 'enemy': return '对方出手：伤害先扣我方护甲，随后结算灼烧。';
+    case 'victory': return isLastStage() ? '全程得胜，通关。点「再开一局」重新开始。' : '得胜。选取奖励后进入下一场布阵。';
+    case 'defeat': return '败北。点「从第一场重来」重新布阵。';
+    default: return '';
+  }
+}
+function updateInspect(){
+  let key = '提示', text = hintText();
+  const td = threadDrag;
+  if (td && td.active){
+    key = '红线';
+    const names = td.chain.map(uid => {
+      const it = itemByUid(uid);
+      return it ? CFG.items[it.type].name : '';
+    });
+    text = `${names.join(' → ')}（${td.chain.length}/${state.maxChain}，松手依次触发）`;
+  } else {
+    const uid = state.hoverUid || state.selectedUid;
+    if (uid && itemByUid(uid)){
+      key = '细看';
+      text = describeItem(uid);
+    }
+  }
+  els.inspect.innerHTML = `<span class="inspect-key">${key}</span>${esc(text)}`;
+  els.inspect.classList.toggle('long-detail', key === '细看' && text.length > 25);
+  els.inspect.title = text;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   渲染：盘面、数值、外框、日志
+   ═══════════════════════════════════════════════════════════════ */
+function sealsHtml(item){
+  const out = [];
+  const badge = CFG.items[item.type].badge;
+  if (badge) out.push(`<span class="seal" aria-hidden="true">${esc(badge)}</span>`);
+  for (const { key } of state.boardInfo.all(item.uid)){
+    const d = CFG.affixes[key];
+    if (d) out.push(`<span class="seal" aria-hidden="true">${esc(d.char)}</span>`);
+  }
+  return out.length ? `<span class="seals">${out.join('')}</span>` : '';
+}
+
+// 当前红线：每个已串物品的序号 + 还能继续串到的相邻物品
+function chainStateFor(chain){
+  const order = new Map();
+  const list = Array.isArray(chain) ? chain : [];
+  list.forEach((uid, i) => order.set(uid, i + 1));
+  const next = new Set();
+  // 只有我方回合（可拖动时）才提示“下一件可接的相邻物品”
+  if (state && state.phase === 'player' && list.length > 0 && list.length < state.maxChain){
+    const last = itemByUid(list[list.length - 1]);
+    if (last){
+      for (const pos of neighborsOf(last.pos)){
+        const it = itemAtPos(pos);
+        if (it && !order.has(it.uid)) next.add(it.uid);
+      }
+    }
+  }
+  return { order, next };
+}
+function applyChainClasses(chain){
+  const st = chainStateFor(chain);
+  for (let i = 0; i < cells.length; i++){
+    const cell = cells[i];
+    const it = itemAtPos(i);
+    if (it && st.order.has(it.uid)){
+      cell.classList.add('is-chained');
+      cell.dataset.order = String(st.order.get(it.uid));
+    } else {
+      cell.classList.remove('is-chained');
+      delete cell.dataset.order;
+    }
+    cell.classList.toggle('is-chainable', !!(it && st.next.has(it.uid)));
+  }
+}
+
+function renderBoard(info){
+  info = info || state.boardInfo || analyzeBoard();
+  const cols = CFG.grid.cols;
+  for (let i = 0; i < cells.length; i++){
+    const cell = cells[i];
+    const item = info.occ.get(i) || null;
+    const selected = !!(item && state.selectedUid === item.uid);
+    let cls = 'cell';
+    if (item) cls += ' has-item';
+    if (selected) cls += ' is-selected';
+    cell.className = cls;
+    cell.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    if (item){
+      const uses = medicine(item.type)
+        ? '<span class="uses" aria-hidden="true"></span>'
+        : '';
+      cell.innerHTML = `<span class="cell-art">${ICONS[item.type] || ''}${sealsHtml(item)}${gradeStitches(item.type)}</span>${uses}`;
+      updateItemLabel(item, info);
+    } else {
+      cell.innerHTML = '';
+      cell.setAttribute('aria-label', `第 ${Math.floor(i / cols) + 1} 行第 ${(i % cols) + 1} 列，空格`);
+    }
+  }
+  applyChainClasses(threadDrag ? threadDrag.chain : state.chain);
+}
+
+// 出手时立即更新次数与细看，保留当前格的红线序号和触发动效。
+function updateItemLabel(item, info){
+  const cell = cells[item.pos];
+  if (medicine(item.type)){
+    cell.classList.toggle('is-dormant', item.usesLeft <= 0);
+    cell.querySelector('.uses').textContent = `${item.usesLeft}/${medicine(item.type).usesPerBattle}`;
+  }
+  const r = Math.floor(item.pos / CFG.grid.cols) + 1, c = item.pos % CFG.grid.cols + 1;
+  cell.setAttribute('aria-label', `第 ${r} 行第 ${c} 列，${describeItem(item.uid, info)}`);
+}
+
+function renderHud(){
+  const e = state.enemy, p = state.player;
+  const lowRatio = CFG.mechanics.lowHpRatio;
+
+  // 敌人
+  const eRatio = clamp(e.hp / e.maxHp, 0, 1);
+  els.enemyHpFill.style.transform = `scaleX(${eRatio})`;
+  els.enemyHp.classList.toggle('low', e.hp < e.maxHp * lowRatio);
+  els.enemyHpText.textContent = `${e.hp}/${e.maxHp}`;
+  els.enemyHp.setAttribute('aria-valuenow', String(e.hp));
+  els.enemyHp.setAttribute('aria-valuemax', String(e.maxHp));
+  els.burnBadge.textContent = `灼 ${e.burn}`;
+  els.burnBadge.classList.toggle('show', e.burn > 0);
+  els.burnBadge.setAttribute('aria-hidden', e.burn > 0 ? 'false' : 'true');
+  els.enemyArmorBadge.textContent = `甲 ${e.armor}`;
+  els.enemyArmorBadge.classList.toggle('show', e.armor > 0);
+  els.enemyArmorBadge.setAttribute('aria-hidden', e.armor > 0 ? 'false' : 'true');
+
+  // 我方
+  const pRatio = clamp(p.hp / p.maxHp, 0, 1);
+  els.playerHpFill.style.transform = `scaleX(${pRatio})`;
+  const pLow = p.hp < p.maxHp * lowRatio;
+  els.playerHp.classList.toggle('low', pLow);
+  els.playerDanger.hidden = !pLow;
+  els.playerHpText.textContent = `${p.hp}/${p.maxHp}`;
+  els.playerHp.setAttribute('aria-valuenow', String(p.hp));
+  els.playerHp.setAttribute('aria-valuemax', String(p.maxHp));
+  els.armorText.textContent = String(p.armor);
+  els.armorBadge.classList.toggle('has-armor', p.armor > 0);
+  els.armorBadge.setAttribute('aria-label', `护甲 ${p.armor}`);
+
+  // 信息区
+  els.coinNum.textContent = String(state.coins);
+  $('threadNum').textContent = `针线 ${state.threads}`;
+  els.coinWrap.title = `铜钱 ${state.coins} · 针线 ${state.threads}`;
+  els.coinWrap.setAttribute('aria-label', els.coinWrap.title);
+  els.stageNo.textContent = stageLabel();
+
+  // 意图
+  if (state.phase === 'victory' || state.phase === 'defeat'){
+    const win = state.phase === 'victory';
+    els.intentLabel.textContent = '战局';
+    els.intentName.textContent = win ? '已伏诛' : '已败';
+    els.intentValue.textContent = '';
+    els.intentPip.hidden = true;
+    els.intentAct.classList.add('is-done');
+  } else {
+    const act = getEnemyAction(state.turn);
+    els.intentLabel.textContent = '下一步';
+    els.intentAct.classList.remove('is-done');
+    els.intentName.textContent = act.name || '';
+    els.intentValue.textContent = actionValueText(act);
+    els.intentPip.hidden = !['attack','listen'].includes(act.kind);
+  }
+}
+
+function renderChrome(){
+  const p = state.phase;
+  const chooseMode = p === 'prep' && state.stageIndex === 0;
+  const map = $('mapBtn');
+  map.disabled = CFG.stages.total !== 6 || !['prep','player'].includes(p);
+  map.classList.toggle('mapped', CFG.stages.total === 6);
+  map.setAttribute('aria-label', stageLabel() + '，共' + cnNum(CFG.stages.total) + '场' + (map.disabled ? '' : '，查看山路图'));
+  $('difficulty').hidden = !chooseMode;
+  $('difficulty').value = CFG.easy ? 'easy' : 'standard';
+  $('difficulty').classList.toggle('easy',CFG.easy);
+  els.coinWrap.hidden = chooseMode;
+  $('mode').hidden = !chooseMode;
+  $('mode').value = String(CFG.stages.total);
+  els.turnRibbon.hidden = chooseMode;
+  const prep = p === 'prep';
+  $('prepChain').hidden = !prep;
+  if (prep){
+    const after = CFG.stages.chainUpgradeAfterStage;
+    const nextLimit = CFG.mechanics.maxChainAfterStage2;
+    $('prepLimit').textContent = `本场最多 ${state.maxChain} 连`;
+    $('prepUpgrade').textContent = state.stageIndex < after && after < CFG.stages.total && nextLimit > state.maxChain
+      ? `第${cnNum(after+1)}场起 ${nextLimit} 连` : '';
+  }
+  const player = p === 'player';
+  const battle = !prep;
+
+  let turnText, turnCls = 'turn';
+  if (prep) turnText = '布阵';
+  else if (p === 'enemy'){ turnText = '对方出手'; turnCls += ' is-enemy'; }
+  else if (p === 'victory'){ turnText = isLastStage() ? '通关' : '得胜'; turnCls += ' is-win'; }
+  else if (p === 'defeat'){ turnText = '败北'; turnCls += ' is-lose'; }
+  else turnText = `第${state.turn}回合`;
+  els.turnRibbon.textContent = turnText;
+  els.turnRibbon.className = turnCls;
+
+  els.fightBtn.setAttribute('aria-disabled', prep ? 'false' : 'true');
+  els.fightBtn.title = prep ? '开始战斗；开打后阵型锁定，改用拖红线出手' : '';
+  els.sewBtn.disabled = !prep;
+  els.sewBtn.classList.toggle('has-stock', state.pouch.length > 0);
+  els.sewBtn.innerHTML = `缝词条<span class="stock">${state.pouch.length}/${CFG.mechanics.affixPouchLimit}</span>`;
+  els.sewBtn.title = '查看词条囊，战前免费装配';
+  els.actionBtns.hidden = battle;
+  els.chainBar.hidden = !battle;
+
+  if (battle){
+    if (p === 'player'){
+      els.chainMain.textContent = '拖红线出手';
+      els.chainSub.textContent = `相邻串联 · 最多 ${state.maxChain} 件`;
+    } else if (p === 'resolving'){
+      els.chainMain.textContent = '红线牵引中…';
+      els.chainSub.textContent = '按串联顺序依次触发';
+    } else if (p === 'enemy'){
+      els.chainMain.textContent = '对方出手';
+      els.chainSub.textContent = '伤害先扣护甲 · 灼烧无视护甲';
+    } else if (p === 'victory'){
+      els.chainMain.textContent = isLastStage() ? '通关' : '得胜';
+      els.chainSub.textContent = isLastStage() ? '全程得胜' : '红线收针';
+    } else {
+      els.chainMain.textContent = '败北';
+      els.chainSub.textContent = '囊破线断';
+    }
+  }
+
+  els.bagEl.classList.toggle('is-battle', player);
+  els.bagEl.classList.toggle('is-locked', p === 'resolving' || p === 'enemy' || p === 'victory' || p === 'defeat');
+  els.bagEl.classList.toggle('has-selection', prep && !!state.selectedUid);
+  els.bagEl.setAttribute('aria-busy', (p === 'resolving' || p === 'enemy') ? 'true' : 'false');
+}
+
+function renderLog(){
+  const lines = state.log.slice(0, 2);
+  els.logList.innerHTML = lines.map((line, i) =>
+    `<li${i === 0 ? ' class="is-new"' : ''} title="${esc(line)}">${esc(line)}</li>`
+  ).join('');
+}
+function pushLog(text){
+  state.log.unshift(text);
+  if (state.log.length > 30) state.log.length = 30;
+  renderLog();
+}
+
+// 一次刷新盘面 + 数值 + 外框 + 红线画布；返回最新盘面分析
+function refreshBoard(){
+  stopChainAnim();
+  const info = analyzeBoard();
+  state.boardInfo = info;
+  renderBoard(info);
+  renderHud();
+  renderChrome();
+  updateInspect();
+  drawChainFrame(state.chain, 1, null);
+  return info;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   红线特效：Canvas 只画红叉针脚与拖动中的线尾
+   ═══════════════════════════════════════════════════════════════ */
+function threadColor(){
+  return getComputedStyle(document.documentElement).getPropertyValue('--silk').trim();
+}
+function drawStitch(c, a, b, t){
+  t = (t == null) ? 1 : t;
+  if (t <= 0) return;
+  const color = threadColor();
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  const horizontal = Math.abs(b.x - a.x) > Math.abs(b.y - a.y);
+  c.strokeStyle = color;
+  c.lineWidth = 2.5;
+  c.lineCap = 'square';
+  for (let i = 0; i < Math.ceil(t * 3); i++){
+    const o = (i - 1) * 9;
+    const x = mx + (horizontal ? 0 : o);
+    const y = my + (horizontal ? o : 0);
+    c.beginPath();
+    c.moveTo(x - 4, y - 4); c.lineTo(x + 4, y + 4);
+    c.moveTo(x + 4, y - 4); c.lineTo(x - 4, y + 4);
+    c.stroke();
+  }
+}
+function drawThreadTail(c, a, p){
+  const color = threadColor();
+  c.strokeStyle = color;
+  c.lineWidth = 2.5;
+  c.lineCap = 'square';
+  c.beginPath();
+  c.moveTo(a.x, a.y);
+  c.lineTo(p.x, p.y);
+  c.stroke();
+  c.fillStyle = color;
+  c.fillRect(p.x - 3, p.y - 3, 6, 6);
+}
+
+function fitCanvas(){
+  const rect = els.canvas.getBoundingClientRect();
+  const cssW = Math.max(1, Math.round(rect.width));
+  const cssH = Math.max(1, Math.round(rect.height));
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.round(cssW * dpr), h = Math.round(cssH * dpr);
+  if (els.canvas.width !== w || els.canvas.height !== h){
+    els.canvas.width = w;
+    els.canvas.height = h;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
+  return ctx;
+}
+
+function cellCenter(idx){
+  const cell = cells[idx];
+  if (!cell) return { x: 0, y: 0 };
+  const cr = cell.getBoundingClientRect();
+  const br = els.canvas.getBoundingClientRect();
+  return { x: cr.left + cr.width / 2 - br.left, y: cr.top + cr.height / 2 - br.top };
+}
+
+// chain：已串起的物品 uid 顺序；t：红叉缝合进度；tail：拖动中红线末端（画布坐标）
+function isLoop(chain){
+  const end = itemByUid(chain[chain.length-1]);
+  return chain.length >= 4 && end?.type === 'dart' && neighborsOf(end.pos).includes(itemByUid(chain[0]).pos);
+}
+function drawChainFrame(chain, t, tail){
+  fitCanvas();
+  const pts = [];
+  for (const uid of (chain || [])){
+    const it = state ? itemByUid(uid) : null;
+    pts.push(it ? cellCenter(it.pos) : null);
+  }
+  if (chain && isLoop(chain)){
+    ctx.save();
+    ctx.strokeStyle = threadColor();
+    ctx.lineWidth = 3;
+    ctx.setLineDash([5,4]);
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    ctx.lineTo(pts[pts.length-1].x, pts[pts.length-1].y);
+    ctx.stroke();
+    ctx.restore();
+  }
+  let lastPt = null;
+  for (let i = 0; i + 1 < pts.length; i++){
+    if (pts[i] && pts[i + 1]) drawStitch(ctx, pts[i], pts[i + 1], t);
+  }
+  for (let i = pts.length - 1; i >= 0; i--){
+    if (pts[i]){ lastPt = pts[i]; break; }
+  }
+  if (tail && lastPt) drawThreadTail(ctx, lastPt, tail);
+}
+
+function stopChainAnim(){
+  if (chainAnimRaf) cancelAnimationFrame(chainAnimRaf);
+  chainAnimRaf = 0;
+  chainAnim = null;
+}
+function animateChain(chain){
+  stopChainAnim();
+  const list = (chain || []).slice();
+  if (prefersReduced() || CFG.timing.stitch <= 0 || list.length < 2){
+    drawChainFrame(list, 1, null);
+    return;
+  }
+  const anim = { list, start: performance.now() };
+  chainAnim = anim;
+  drawChainFrame(list, 0, null);
+  const step = now => {
+    if (chainAnim !== anim) return;
+    const t = clamp((now - anim.start) / CFG.timing.stitch, 0, 1);
+    drawChainFrame(list, t, null);
+    if (t < 1){
+      chainAnimRaf = requestAnimationFrame(step);
+    } else {
+      chainAnimRaf = 0;
+      chainAnim = null;
+    }
+  };
+  chainAnimRaf = requestAnimationFrame(step);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   飘字 / 抖动 / 受击
+   ═══════════════════════════════════════════════════════════════ */
+function spawnFloatAt(layer, text, cls, x, y){
+  if (prefersReduced() || !layer) return;
+  const el = document.createElement('span');
+  el.className = 'float-num ' + cls;
+  el.textContent = text;
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  layer.appendChild(el);
+  setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, CFG.timing.float + 90);
+}
+function nextEnemyFloatX(){
+  const off = [-15, 0, 15][floatSeq % 3];
+  floatSeq += 1;
+  return 57 + off;
+}
+function shakeEnemy(){
+  if (prefersReduced()) return;
+  els.enemyFigure.classList.remove('is-hit');
+  void els.enemyFigure.offsetWidth;
+  els.enemyFigure.classList.add('is-hit');
+  clearTimeout(enemyHitTimer);
+  enemyHitTimer = setTimeout(() => els.enemyFigure.classList.remove('is-hit'), CFG.timing.hit + 50);
+}
+function lungeEnemy(){
+  if (prefersReduced()) return;
+  els.enemyFigure.classList.remove('is-attacking');
+  void els.enemyFigure.offsetWidth;
+  els.enemyFigure.classList.add('is-attacking');
+  clearTimeout(enemyLungeTimer);
+  enemyLungeTimer = setTimeout(() => els.enemyFigure.classList.remove('is-attacking'), CFG.timing.lunge + 50);
+}
+function pulseEnemy(cls, ms){
+  if (prefersReduced()) return;
+  els.enemyFigure.classList.remove(cls);
+  void els.enemyFigure.offsetWidth;
+  els.enemyFigure.classList.add(cls);
+  setTimeout(() => { if (els.enemyFigure.isConnected) els.enemyFigure.classList.remove(cls); }, ms + 80);
+}
+function shakePlayer(){
+  if (prefersReduced()) return;
+  els.playerVitals.classList.remove('is-hit');
+  void els.playerVitals.offsetWidth;
+  els.playerVitals.classList.add('is-hit');
+  clearTimeout(playerHitTimer);
+  playerHitTimer = setTimeout(() => els.playerVitals.classList.remove('is-hit'), CFG.timing.hit + 50);
+}
+function bumpBurnBadge(){
+  if (prefersReduced()) return;
+  els.burnBadge.classList.remove('bump');
+  void els.burnBadge.offsetWidth;
+  els.burnBadge.classList.add('bump');
+  clearTimeout(burnBumpTimer);
+  burnBumpTimer = setTimeout(() => els.burnBadge.classList.remove('bump'), CFG.timing.hit + 70);
+}
+function markTriggering(uid){
+  const cell = cellForUid(uid);
+  if (!cell) return;
+  cell.classList.remove('is-triggering');
+  void cell.offsetWidth;
+  cell.classList.add('is-triggering');
+  setTimeout(() => { if (cell.isConnected) cell.classList.remove('is-triggering'); }, CFG.timing.strike + 70);
+}
+function animatePlaced(uids){
+  if (prefersReduced()) return;
+  for (const uid of uids){
+    const cell = cellForUid(uid);
+    if (!cell) continue;
+    cell.classList.remove('just-placed');
+    void cell.offsetWidth;
+    cell.classList.add('just-placed');
+    setTimeout(() => { if (cell.isConnected) cell.classList.remove('just-placed'); }, CFG.timing.place + 60);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   初始化与重置
+   ═══════════════════════════════════════════════════════════════ */
+function applyTimingCss(){
+  const rootStyle = document.documentElement.style;
+  const map = {
+    place: '--t-place', stitch: '--t-stitch', hit: '--t-hit', drop: '--t-drop',
+    strike: '--t-strike', lunge: '--t-lunge', float: '--t-float'
+  };
+  for (const k in map){
+    if (typeof CFG.timing[k] === 'number') rootStyle.setProperty(map[k], CFG.timing[k] + 'ms');
+  }
+}
+
+function initCells(){
+  // 清掉旧格子，按 CFG 重建
+  for (const c of cells.slice()){
+    if (c.parentNode) c.parentNode.removeChild(c);
+  }
+  cells.length = 0;
+  els.bagEl.style.gridTemplateColumns = `repeat(${CFG.grid.cols}, var(--size))`;
+  const n = totalCells();
+  for (let i = 0; i < n; i++){
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cell';
+    btn.dataset.idx = String(i);
+    btn.setAttribute('aria-pressed', 'false');
+    btn.innerHTML = '';
+    els.bagEl.insertBefore(btn, els.canvas);
+    cells.push(btn);
+  }
+}
+
+function addConfiguredItem(entry, allowAuto, infoLabel){
+  if (!entry || !CFG.items[entry.type]){
+    console.warn('[缝囊] 未知物品，已忽略：', entry && entry.type);
+    return;
+  }
+  let pos = null;
+  const hasRC = Number.isInteger(entry.r) && Number.isInteger(entry.c);
+  if (hasRC && entry.r >= 0 && entry.r < CFG.grid.rows && entry.c >= 0 && entry.c < CFG.grid.cols){
+    const idx = indexOf(entry.r, entry.c);
+    if (!state.items.some(it => it.pos === idx)) pos = idx;
+  }
+  if (pos == null && allowAuto){
+    for (let i = 0; i < totalCells(); i++){
+      if (!state.items.some(it => it.pos === i)){ pos = i; break; }
+    }
+  }
+  if (pos == null){
+    console.warn('[缝囊] 摆放位置无效或已被占用，已忽略：', infoLabel, entry);
+    return;
+  }
+  state.items.push(createItem(entry.type, pos, entry.affixes));
+}
+function createItem(type, pos, affixes = []){
+  const item = { uid: 'it' + (++state.uidSeq), type, pos, affixes: validAffixKeys(type, affixes) };
+  if (medicine(type)) item.usesLeft = medicine(type).usesPerBattle;
+  return item;
+}
+
+function buildGuide(){
+  const itemOrder = ['blade', 'firestone', 'armor', 'gourd', 'butterfly', ...Object.keys(CFG.items).filter(specialText)];
+  const m = CFG.mechanics, g = CFG.gourd, r = CFG.rules, st = CFG.stages;
+
+  let html = '';
+  html += '<section class="guide-sec"><h3>囊中物</h3><p class="grade-help">背包左下角的菱纹表示稀有度。<br>◆ 普通　◆◆ 精良　◆◆◆ 珍奇<br>稀有度影响出现机会，不额外增加数值。</p><div class="guide-items">';
+  for (const key of itemOrder.sort((a,b)=>grade(a)-grade(b))){
+    if (!CFG.items[key] || !ICONS[key]) continue;
+    html += '<div class="guide-item">'
+      + `<span class="guide-icon">${ICONS[key]}</span>`
+      + `<div><b>${esc(CFG.items[key].name)}${gradeTag(key)}</b><p>${esc(intrinsicText(key))}</p></div>`
+      + '</div>';
+  }
+  html += '</div></section>';
+
+  const rates = st.total === 6 ? CFG.rarity.adventure : CFG.rarity.quick;
+  html += '<section class="guide-sec"><h3>物品品级与山路</h3><div class="guide-enemy"><p>胜场　普通 / 精良 / 珍奇</p>';
+  rates.forEach((row,i)=>{ html += `<p>第${cnNum(i+1)}场　${row.join('% / ')}%</p>`; });
+  html += '<p>仅物品按品级抽取，词条不分档。若某档无可选物品，按其余档次权重重分。关联加权只在同档中生效。</p>';
+  if (st.total === 6) html += '<p>点顶栏「山路图」查看行程。第二、四场领奖后，各选一次路线。险路胜利后，第三场保底精良或更高，第五场保底珍奇。保底占三张中的一张，仍只领一份。</p>';
+  html += '</div></section>';
+  if (st.total === 6) html += '<section class="guide-sec"><h3>山中奇遇</h3><p class="guide-foot">第一、三、五场领奖后各遇一事。岔路上的事件随路线确定。每次只能确认一项，或免费歇脚回 6 气血。消耗气血不能致死。词条先入囊，物品可触发满包替换。付款只在最终确认时扣除。</p></section>';
+  html += '<section class="guide-sec"><h3>词条囊与装配</h3>';
+  for (const [key, d] of Object.entries(CFG.affixes)){
+    html += '<div class="guide-affix">'
+      + `<span class="tag">${esc(d.name)}</span>`
+      + `<p>仅限${esc(d.targets.map(t=>CFG.items[t].name).join('、'))} · ${esc(affixShortText(key, d.value))}</p>`
+      + '</div>';
+  }
+  html += `<p class="guide-foot">词条囊最多收纳 ${m.affixPouchLimit} 枚未缝词条。布阵时点「缝词条」，选词条和亮起的物品，预览后确认。不消耗针线，${CFG.stages.total===6?'仅「断线古树」奇遇可拆下':'速战不能主动拆下'}。每件最多 ${m.maxAffixSlots} 槽，同名词条分别占槽，效果相加。银蝶和火石暂无适用词条。细看已计入词条加成，未计入红线联动。</p>`;
+  html += '</section>';
+
+  html += '<section class="guide-sec"><h3>山野精怪</h3><div class="guide-enemies">';
+  for (const key of (st.total === 3 ? st.quick : [...st.pool,...st.bosses])){
+    const en = CFG.enemies[key];
+    if (!en) continue;
+    const cyc = (en.cycle || []).map(actionCycleText).join(' → ');
+    html += `<div class="guide-enemy"><b>${esc(en.name)}<span>${esc(en.epithet || '精怪')} · 气血 ${fmtNum(enemyHealth(en.maxHp))}</span></b><p>${esc(cyc)}</p>${en.second ? `<p>半血后 · ${esc(en.second.map(actionCycleText).join(" → "))}</p>` : ""}</div>`;
+  }
+  html += '</div>';
+  html += '<p class="guide-foot">首场布阵时可切换难度。轻松模式降低所有敌人 15% 气血，攻击不变。此处显示当前难度的基础气血，实际战斗另计场次和路线倍率。</p>';
+  const modeRule = st.total === 3 ? `速战三种敌人随机出场，末场气血与攻击 ×${st.finalMultiplier}。`
+    : '冒险前五场从七种精怪中不重复抽取。第三、四场强化，第五场精英。末场随机迎战山主，半血或以下从下一回合改用第二阶段行动。';
+  html += `<p class="guide-foot">${modeRule}听线按本回合串联件数攻击，拖线时显示伤害。敌甲保留到它下次行动前，灼烧无视护甲。</p></section>`;
+
+  const rules = [
+    `连打${cnNum(st.total)}场，全部得胜即通关；任意一场败北，从第一场重来。`,
+    `气血跨场保留；每场胜利后回复 ${r.healAfterBattle} 气血（不超过当前上限，初始 ${CFG.start.playerHp}）。`,
+    `两场之间可以先整理背包（自由移动、交换）；点「开打」后阵型锁定，战斗中不能再挪动。`,
+    `每回合按住一件物品拖出红线，串联 1–${m.maxChain} 件上下左右相邻的物品（不可重复），松手后按串联顺序依次触发；第 ${st.chainUpgradeAfterStage} 场胜利后，串联上限升为 ${m.maxChainAfterStage2} 件。`,
+    '转角绫须位于红线中间。第四件为回纹镖且紧邻第一件时自动闭合，虚线表示触发，无需拖回起点。',
+    '银蝶只提升基础伤害、护甲、回复或火石引燃。铁梭不会消耗护甲，暖手炉不会消耗灼烧。同心结只计算实际回复。',
+    `火石后紧接猎刀，猎刀附加 ${fmtNum(m.firestoneBurnToNextBlade)} 层灼烧。银蝶只强化下一件的固有效果，连续银蝶可累加。银蝶 → 火石 → 猎刀只强化引燃，附加 ${fmtNum(m.firestoneBurnToNextBlade + m.butterflyEffectBonus)} 层灼烧，刀伤不变。链尾的银蝶、未引燃的火石、用尽的葫芦都会让加成落空。`,
+    `药草包每场 3 次。每只葫芦单独计次，每场重置为 ${g.usesPerBattle} 次。触发时消耗 1 次，满血也会消耗。用尽后再串到不回复，不影响其他葫芦。`,
+    `敌人每回合按行动表顺序循环，意图栏预告下一步。连扑 / 乱舞这类多段攻击，每一段分别扣护甲与气血；「抖粉」清除敌人自身的全部灼烧，当回合不再结算灼烧。`,
+    `敌人行动后结算灼烧：受到等于层数的伤害，层数 −${fmtNum(r.burnDecayPerTurn)}；回合末我方剩甲减半向上取整，当回合串过铜扣则先保住前 4 点，超出部分再减半。护甲不跨场。敌人气血先归零得胜；我方气血归零立即败北，不再结算灼烧。`,
+    `每场胜利自动得 ${r.rewardThreads} 针线、${r.rewardCoins} 铜钱，同局累计，重开归零。末场得胜直接通关，其余胜场各有一次三选一。`,
+    '新领的物品会略微提高关联物品在补抽时的权重。重复葫芦权重较低。回纹镖从第二场得胜后才会出现。',
+    '新物品放进空格，同种物品可以重复获得。背包已满时，先预览再确认替换，原物品的词条免费退回囊中。囊位不足或会失去最后一把猎刀时无法替换。返回可重选原来的奖励。',
+    '词条奖励先放进词条囊，布阵时可缝上或留到下场。囊满或没有适用空槽时不提供对应词条。重开后本局奖励清空。'
+  ];
+  html += '<section class="guide-sec"><h3>连战与回合</h3><ol class="guide-rules">'
+    + rules.map(x => `<li>${esc(x)}</li>`).join('')
+    + '</ol></section>';
+  html += '<p class="guide-foot">悬停或点选囊中物，可在背包下方细看当前生效数值。</p>';
+  els.guideBody.innerHTML = html;
+}
+
+function syncOverlayLock(){
+  const locked = !els.guideOverlay.hidden || !els.resultOverlay.hidden || !els.craftOverlay.hidden;
+  document.documentElement.classList.toggle('has-overlay', locked);
+  document.documentElement.style.overflow = locked ? 'hidden' : '';
+  els.game.inert = locked;
+  els.game.setAttribute('aria-hidden', locked ? 'true' : 'false');
+}
+
+// 弹层只保存当前选择。确认前不改动背包、词条囊或资源。
+let craft = null;
+function hideCraft(){
+  craft = null;
+  els.craftOverlay.hidden = true;
+  els.craftBody.replaceChildren();
+  syncOverlayLock();
+}
+function cancelCraft(){
+  if (!craft) return;
+  if (craft.mode === 'map'){
+    hideCraft();
+    $('mapBtn').focus({preventScroll:true});
+    return;
+  }
+  if (craft.mode === 'replace'){
+    if (state.visit) drawVisit(craft.index);
+    else showChoices(craft.index);
+    return;
+  }
+  if (craft.mode !== 'pouch') return;
+  hideCraft();
+  els.sewBtn.focus({ preventScroll: true });
+}
+function showCraft(title, kicker, html, focus, closeText = '合上'){
+  els.craftPanel.classList.toggle('visit',craft.mode==='visit');
+  els.craftPanel.classList.toggle('atlas', craft.mode === 'map' || craft.mode === 'route');
+  els.craftTitle.textContent = title;
+  els.craftKicker.textContent = kicker;
+  els.craftClose.hidden = !closeText;
+  els.craftClose.textContent = closeText;
+  els.craftBody.innerHTML = html;
+  els.craftOverlay.hidden = false;
+  ((focus && els.craftBody.querySelector(focus)) || els.craftPanel).focus({ preventScroll: true });
+  syncOverlayLock();
+}
+function storeAffix(key){
+  if (typeof key !== 'string' || !Object.hasOwn(CFG.affixes, key) ||
+      state.pouch.length >= CFG.mechanics.affixPouchLimit) return false;
+  state.pouch.push(key);
+  return true;
+}
+function canSew(item, key){
+  return !!item && CFG.affixes[key]?.targets?.includes(item.type) && item.affixes.length < CFG.mechanics.maxAffixSlots;
+}
+function openPouch(){
+  if (!canMoveNow() || drag) return;
+  const index = state.pouch.findIndex(key => state.items.some(it => canSew(it, key)));
+  craft = { mode: 'pouch', index: Math.max(0, index), uid: null };
+  els.craftBody.scrollTop = 0;
+  drawPouch();
+}
+
+// 缝词条和满包替换共用格位与图标，点击只能选取目标。
+function targetGrid(blockedReason, showSlots){
+  const {cols} = CFG.grid;
+  let html = `<div class="mini-grid" role="group" aria-label="选择背包物品" style="grid-template-columns:repeat(${cols},1fr)">`;
+  for (let pos = 0; pos < totalCells(); pos++){
+    const it = itemAtPos(pos);
+    if (!it){ html += '<span class="mini-cell empty" aria-hidden="true"></span>'; continue; }
+    const reason = blockedReason(it);
+    const selected = craft.uid === it.uid;
+    const max = CFG.mechanics.maxAffixSlots;
+    const slots = showSlots && !reason
+      ? '<span class="slots">' + Array.from({ length: max }, (_, n) => `<i class="${n < it.affixes.length ? 'filled' : ''}"></i>`).join('') + '</span>'
+      : '';
+    const label = `第${Math.floor(pos/cols)+1}行第${pos%cols+1}列，${describeItem(it.uid)}${reason || (showSlots ? '余 ' + (max-it.affixes.length) + ' 槽' : '')}`;
+    html += `<button type="button" class="mini-cell" data-uid="${it.uid}" aria-pressed="${selected}" aria-label="${esc(label)}" title="${esc(label)}" ${reason ? 'disabled' : ''}>
+      ${ICONS[it.type]}${showSlots ? "" : gradeStitches(it.type)}${slots}${reason && reason !== '不适用' ? '<span class="full">'+esc(reason)+'</span>' : ''}</button>`;
+  }
+  return html + '</div>';
+}
+function craftFooter(note, action, enabled){
+  return `<div class="craft-footer"><div class="craft-note" role="status">${note}</div>
+    <button class="btn" type="button" data-confirm ${enabled ? '' : 'disabled'}>${esc(action)}</button></div>`;
+}
+function sewPreview(it, key){
+  const before = state.boardInfo.byUid.get(it.uid);
+  const after = itemEffects(it.type, [...before.own, { key, value: CFG.affixes[key].value }]);
+  const field = Object.keys(after).find(k => after[k] !== before.effects[k]);
+  const label = {damage:'伤害', armor:'护甲', heal:'回复量', burn:'灼烧层数'};
+  const change = field ? `${label[field]} ${fmtNum(before.effects[field])} → ${fmtNum(after[field])}` : '数值不变';
+  return `<b>${esc(CFG.items[it.type].name)} · ${change}</b>缝后占 ${it.affixes.length+1}/${CFG.mechanics.maxAffixSlots} 槽，${CFG.stages.total===6?'仅「断线古树」奇遇可拆下':'速战不能主动拆下'}`;
+}
+function drawPouch(focus = '.pouch-slot[aria-pressed=true]'){
+  const key = state.pouch[craft.index], def = CFG.affixes[key];
+  const item = itemByUid(craft.uid);
+  const limit = CFG.mechanics.affixPouchLimit;
+  let html = '<div class="pouch-grid" role="group" aria-label="选择词条">';
+  for (let i = 0; i < limit; i++){
+    const d = CFG.affixes[state.pouch[i]];
+    html += d ? `<button type="button" class="pouch-slot" data-slot="${i}" aria-pressed="${i === craft.index}">${esc(d.name)}</button>`
+      : '<span class="pouch-slot empty" aria-hidden="true"></span>';
+  }
+  html += '</div>';
+  if (!def){
+    html += '<p class="craft-copy">囊中暂无词条<small>非末场得胜后，可从三份奖励中选取词条。</small></p>';
+  } else {
+    const target = [...new Set(state.items.filter(it=>def.targets.includes(it.type)).map(it=>CFG.items[it.type].name))].join("、") || "适用物品";
+    const hasTarget = state.items.some(it => def.targets.includes(it.type));
+    const available = state.items.some(it => canSew(it, key));
+    html += `<p class="craft-copy"><b>${esc(def.name)} · ${esc(affixShortText(key, def.value))}</b><small>空心格表示剩余槽位</small></p>`;
+    html += targetGrid(it => !def.targets.includes(it.type) ? '不适用' : canSew(it, key) ? '' : '已满', true);
+    const ready = canSew(item, key);
+    const note = ready ? sewPreview(item, key) : available ? `点选亮起的物品，预览缝制效果`
+      : hasTarget ? `${target}的词条槽已满，可保留词条。` : `背包里没有适用物品，可保留词条。`;
+    html += craftFooter(note, '确认缝上', ready);
+  }
+  showCraft(`词条囊 ${state.pouch.length}/${limit}`, '战前布阵 · 免费缝制', html, focus);
+  if (!def) els.craftClose.focus({preventScroll:true});
+}
+function confirmSew(){
+  if (state.phase !== 'prep') return;
+  const key = state.pouch[craft.index], item = itemByUid(craft.uid);
+  if (!canSew(item, key)) return;
+  item.affixes.push(key);
+  state.pouch.splice(craft.index, 1);
+  state.selectedUid = state.hoverUid = null;
+  hideCraft();
+  refreshBoard();
+  animatePlaced([item.uid]);
+  pushLog(`${CFG.items[item.type].name}已缝上「${CFG.affixes[key].name}」，还可缝 ${CFG.mechanics.maxAffixSlots - item.affixes.length} 枚。`);
+  els.sewBtn.focus({preventScroll:true});
+}
+function onCraftClick(e){
+  const node = e.target.closest('[data-node]');
+  if (node && craft?.mode === 'route') return selectRoad(Number(node.dataset.node));
+  const btn = e.target.closest('button');
+  if (!craft || !btn || btn.disabled || !els.craftBody.contains(btn)) return;
+  if (craft.mode === 'visit'){
+    if (btn.hasAttribute('data-event')) drawVisit(Number(btn.dataset.event));
+    else if (btn.hasAttribute('data-confirm')) resolveVisit();
+    return;
+  }
+  if (craft.mode === 'replace' && state.visit){
+    if (btn.dataset.uid) showReplacement(craft.index,btn.dataset.uid);
+    else if (btn.hasAttribute('data-confirm')) resolveVisit();
+    return;
+  }
+  if (craft.mode === 'route'){
+    if (btn.hasAttribute('data-road')) selectRoad(Number(btn.dataset.road));
+    if (btn.hasAttribute('data-confirm')) confirmRoad();
+    return;
+  }
+  if (craft.mode === 'choices' || craft.mode === 'replace'){
+    if (btn.hasAttribute('data-confirm')) return claimReward();
+    if (craft.mode === 'choices' && btn.hasAttribute('data-offer')) showChoices(Number(btn.dataset.offer));
+    else if (craft.mode === 'replace' && btn.dataset.uid) showReplacement(craft.index, btn.dataset.uid);
+    return;
+  }
+  if (craft.mode === 'pouch'){
+    if (btn.hasAttribute('data-confirm')) return confirmSew();
+    if (btn.hasAttribute('data-slot')){
+      craft.index = Number(btn.dataset.slot);
+      craft.uid = null;
+      drawPouch();
+    } else if (btn.dataset.uid){
+      craft.uid = btn.dataset.uid;
+      drawPouch('.mini-cell[aria-pressed=true]');
+    }
+  }
+}
+
+// 成长奖励只在非末场的得胜面板之后出现。基础结算由 finishBattle 单独完成。
+function firstEmptyPos(){
+  for (let i = 0; i < totalCells(); i++) if (!itemAtPos(i)) return i;
+  return -1;
+}
+function replacementBlock(it, type){
+  if (it.type === 'blade' && type !== 'blade' &&
+      !state.items.some(other => other !== it && other.type === 'blade')) return '留一把刀';
+  if (it.affixes.length + state.pouch.length > CFG.mechanics.affixPouchLimit) return '囊位不足';
+  return '';
+}
+function eligibleReward({kind, key}){
+  if (kind === 'affix'){
+    return state.pouch.length < CFG.mechanics.affixPouchLimit && state.items.some(it => canSew(it, key));
+  }
+  return kind === 'item' && Object.hasOwn(CFG.items, key) &&
+    (firstEmptyPos() >= 0 || state.items.some(it => !replacementBlock(it, key)));
+}
+function weightedPick(entries, weight){
+  const total = entries.reduce((n,x)=>n+weight(x),0);
+  if (!total) return null;
+  let point = Math.random()*total;
+  return entries.find(x => (point -= weight(x)) < 0) ?? entries[entries.length-1];
+}
+function activeRoute(index = state.stageIndex){
+  return CFG.stages.total === 6 ? CFG.routes[index]?.[state.routes[index]?.choice] : null;
+}
+function rollRewards(){
+  const pool = [];
+  const sy = CFG.synergy;
+  const rates = (CFG.stages.total === 3 ? CFG.rarity.quick : CFG.rarity.adventure)[state.stageIndex];
+  const floor = activeRoute()?.floor || 0;
+  const owned = new Set(state.items.filter(it=>it.reward).map(it=>it.type));
+  for (const [kind, entries] of Object.entries(CFG.rewards)){
+    for (const [key, weight] of Object.entries(entries)){
+      if (key === 'dart' && state.maxChain < 4) continue;
+      if (key === 'knot' && !state.items.some(it => medicine(it.type))) continue;
+      const card = {kind, key, weight};
+      if (key === 'gourd' && state.items.some(it=>it.type === key)) card.weight *= sy.repeatGourd;
+      if (Number.isFinite(weight) && weight > 0 && eligibleReward(card)) pool.push(card);
+    }
+  }
+  const result = [];
+  // 先确定卡片种类，再抽有合法候选的档次，最后才在同档内使用关联权重。
+  function draw(kind, minimum = 0){
+    let choices = pool.filter(c=>c.kind === kind);
+    if (!choices.length) return false;
+    if (kind === 'item'){
+      const grades = [...new Set(choices.map(c=>grade(c.key)))];
+      const valid = grades.filter(g=>g >= minimum);
+      const level = weightedPick(valid, g=>rates[g]) ?? Math.max(...(valid.length ? valid : grades));
+      choices = choices.filter(c=>grade(c.key) === level);
+    }
+    const card = weightedPick(choices, c=>c.weight);
+    if (!card) return false;
+    if (minimum && grade(card.key)>=minimum) card.guaranteed = true;
+    result.push(card);
+    pool.splice(pool.indexOf(card), 1);
+    return true;
+  }
+  draw('item', floor);
+  draw('affix');
+  // 只给补抽的关联物品加权，初始六件不影响流派。
+  for (const card of pool){
+    if (card.kind === 'item' && sy.pairs.some(([a,b]) =>
+      (a === card.key && owned.has(b)) || (b === card.key && owned.has(a)))) card.weight *= sy.factor;
+  }
+  while (result.length < 3 && pool.length){
+    const kind = pool[Math.floor(Math.random()*pool.length)].kind;
+    if (!draw(kind)) break;
+  }
+  for (let i = result.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+function beginRewards(){
+  if (state.phase !== 'victory' || isLastStage() || state.rewardOptions) return;
+  const options = rollRewards();
+  if (!options.length) return afterLoot('暂无可领取的成长奖励。');
+  state.rewardOptions = options;
+  hideResult();
+  showChoices();
+}
+function showChoices(index = -1){
+  const options = state.rewardOptions;
+  craft = {mode: 'choices', index};
+  let html = '<div class="loot-list" role="group" aria-label="成长奖励">';
+  options.forEach(({kind, key, guaranteed}, i) => {
+    const item = kind === 'item';
+    const def = item ? CFG.items[key] : CFG.affixes[key];
+    const art = item ? ICONS[key] : `<span>${esc(def.char)}</span>`;
+    const tag = item ? guaranteed ? '路线保底' : `已有 ${state.items.filter(it => it.type === key).length} 件` : '词条';
+    const desc = item ? intrinsicText(key) : affixShortText(key, def.value) + ' · 可缝' + [...new Set(state.items.filter(it=>canSew(it,key)).map(it=>CFG.items[it.type].name))].join('、');
+    html += `<button type="button" class="loot-card ${item ? `g${grade(key)}` : 'is-affix'}" data-offer="${i}" aria-pressed="${index === i}">
+      <span class="loot-art" aria-hidden="true">${art}</span>
+      <span><b>${esc(def.name)}</b>${item ? gradeTag(key) : ""}<small>${esc(tag)}</small><span class="loot-desc">${esc(desc)}</span></span></button>`;
+  });
+  html += '</div>';
+  const selected = options[index];
+  const needsSwap = selected?.kind === 'item' && firstEmptyPos() < 0;
+  let note = '选取一份奖励，带入下一场布阵。';
+  if (needsSwap) note = '背包已满。先预览替换，也可返回重选。';
+  else if (selected?.kind === 'affix') note = `存入词条囊（${state.pouch.length + 1}/${CFG.mechanics.affixPouchLimit}），可稍后装配。`;
+  else if (selected) note = '新物品放入空格，布阵时可以换位。';
+  else if (!options.some(c => c.kind === 'affix')) note = state.pouch.length >= CFG.mechanics.affixPouchLimit
+    ? '词条囊已满，本次可选择物品。' : '暂无可用词条槽，本次可选择物品。';
+  const fork = !!state.routes[state.stageIndex+1];
+  const stop = state.stops[state.stageIndex];
+  if (stop && !selected) note = '选取奖励，随后前往' + CFG.encounters[stop[state.routes[state.stageIndex]?.choice ?? 0]][0] + '。';
+  if (fork && !selected) note = '选取一份奖励，再选择下一场的山路。';
+  html += craftFooter(note, needsSwap ? '选择替换物品' : fork ? '领取并选路' : stop ? '领取并赴约' : '领取并布阵', !!selected);
+  showCraft(options.length === 3 ? '三选一' : '选一份奖励', stageLabel() + '得胜 · 成长奖励', html,
+    selected ? '[aria-pressed=true]' : '.loot-card', '');
+}
+function showReplacement(index, uid = null){
+  craft = {mode:'replace', index, uid};
+  const key = state.visit ? state.visit.options[index].item : state.rewardOptions[index].key;
+  const item = itemByUid(uid);
+  const name = esc(CFG.items[key].name);
+  const block = it => replacementBlock(it, key);
+  let html = `<p class="craft-copy"><b>新物品 · ${name}${gradeTag(key)}</b><small>${esc(intrinsicText(key))}</small></p>`;
+  html += targetGrid(block, false);
+  const valid = item && !block(item);
+  let note = '点选要换下的物品，确认前可以返回重选。';
+  if (valid){
+    const names = item.affixes.map(k => CFG.affixes[k].name);
+    note = `<b>${esc(describeItem(uid))}</b>原位换入${name}。${names.length ? esc(names.join('、'))+'免费退回词条囊。' : '没有词条需退回。'}`;
+  }
+  html += craftFooter(note, state.visit ? '确认交易并替换' : state.routes[state.stageIndex+1] ? '替换并选路' : state.stops[state.stageIndex] ? '替换并赴约' : '确认替换并布阵', valid);
+  showCraft('替换物品', '背包已满 · 选一件换下', html, valid ? '[aria-pressed=true]' : '.mini-cell:enabled', '返回');
+}
+function claimReward(){
+  if (state.phase !== 'victory' || isLastStage() || !state.rewardOptions) return;
+  const card = state.rewardOptions[craft.index];
+  if (!card || !eligibleReward(card)) return;
+  const {kind,key} = card;
+  let receipt;
+  if (kind === 'affix'){
+    if (!storeAffix(key)) return;
+    receipt = `「${CFG.affixes[key].name}」已入囊，点「缝词条」免费装配。`;
+  } else {
+    const pos = firstEmptyPos();
+    const name = CFG.items[key].name;
+    if (pos >= 0){
+      state.items.push({...createItem(key, pos),reward:true});
+      receipt = `获得「${name}」，已放入第 ${Math.floor(pos/CFG.grid.cols)+1} 行第 ${pos%CFG.grid.cols+1} 列。`;
+    } else {
+      if (craft.mode === 'choices') return showReplacement(craft.index);
+      const old = itemByUid(craft.uid);
+      if (!old || replacementBlock(old, key)) return;
+      state.pouch.push(...old.affixes);
+      state.items[state.items.indexOf(old)] = {...createItem(key, old.pos),reward:true};
+      receipt = `已换入「${name}」。${old.affixes.length ? old.affixes.length + ' 枚词条已退回囊中。' : ''}`;
+    }
+  }
+  state.rewardOptions = null;
+  hideCraft();
+  afterLoot(receipt);
+}
+
+// 山路图使用内联版画。图形、敌人和针脚共享同一套节点坐标。
+function printLandscape(){
+  const embroidery = Array.from({length:26},(_,i)=>
+    `<path d="M${i*12+6} 0l6 5 6-5-6-5Z" fill="none" stroke="#b5c9ce" stroke-width=".8"/><circle cx="${i*12+12}" r="1.3" fill="#e5d9b7"/>`).join('');
+  const woods = [[16,88,1],[34,78,.7],[295,68,.6],[306,84,.9],[12,160,.65],[31,173,.8],[280,179,.7],[305,176,1.1],[18,242,.78],[31,250,.55],[304,238,.86],[21,310,1.2],[44,312,.72],[275,322,1.25],[301,314,1.7],[260,324,.7],[196,230,.48],[124,131,.46],[218,78,.49]];
+  const hills = Array.from({length:9},(_,i)=>`<path d="M0 ${190+i*5}Q53 ${145+i*5} 106 ${184+i*5}T211 ${183+i*5}T324 ${174+i*5}" />`).join('');
+  return `<defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#415f80"/><stop offset=".5" stop-color="#203e62"/><stop offset="1" stop-color="#10253c"/></linearGradient>
+    <pattern id="weft" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 1H5M1 0V5" stroke="#f6e4bc" opacity=".07" stroke-width=".65"/></pattern>
+    <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4L4 0" stroke="#acc4d7" opacity=".32" stroke-width="1"/></pattern>
+    <g id="pine"><path fill="#0e243d" stroke="#809fb5" stroke-width=".65" d="M0 0V-40L-7-23L-3-24L-11-13L-5-15L-14-5L-2-8L-2 0H2V-8L14-5L5-15L11-13L3-24L7-23L0-40Z"/><path d="M0-8V-31M-6-11L0-15L6-11M-3-19L0-22L4-19" stroke="#8ca5b9" fill="none" opacity=".64"/></g>
+    <g id="roof"><path fill="#10283f" stroke="#b6c7c6" stroke-width=".8" d="M-17-4L-12-2L-2-10L0-14L2-10L12-2L17-4L13 1L10 2V12H-10V2L-13 1Z"/><path d="M-11 2H11M-7 11V4H7V11M-3 4V11M3 4V11" stroke="#d5d1b5" fill="none"/><path fill="#fcbb76" d="M-6 5H-4V9H-6ZM4 5H6V9H4Z"/></g>
+    <g id="mist" stroke="#e4dac0" stroke-width="1.1" fill="none"><path d="M0 0H48Q57 0 55-6T46-10Q41-20 31-12Q26-16 21-10L9-10M10-4H44Q48-4 46-7H32M28 4H70"/></g>
+    <g id="border">${embroidery}</g>
+  </defs>
+  <rect width="324" height="354" fill="url(#sky)"/>
+  <circle cx="62" cy="39" r="22" fill="#dd7457"/><circle cx="62" cy="39" r="26" fill="none" stroke="#ebcfaa" stroke-dasharray="1 4"/>
+  <path d="M0 58L25 32L47 62L82 48L105 16L142 64L179 48L190 34L211 53L258 18L278 41L302 30L324 64V128H0Z" fill="#7e99b1"/>
+  <path d="M0 58L25 32L47 62L82 48L105 16L142 64L179 48L190 34L211 53L258 18L278 41L302 30L324 64V128H0Z" fill="url(#hatch)"/>
+  <path d="M25 32L22 57L37 69L47 62ZM105 16L92 62L110 55L120 79L142 64ZM258 18L230 80L258 53L252 70L278 41ZM302 30L295 62L322 73Z" fill="#426586"/>
+  <path d="M90 37L105 16L117 32L108 28L105 35L102 29ZM233 37L258 18L270 32L259 28L253 34L252 29Z" fill="#ccdbd5"/>
+  <path d="M0 92L42 61L73 85L113 57L154 88L190 60L222 84L250 53L298 88L324 47V145H0Z" fill="#284a6d"/>
+  <g opacity=".7"><use href="#mist" transform="translate(3 53) scale(.73)"/><use href="#mist" transform="translate(305 67) scale(-.74 .74)"/><use href="#mist" transform="translate(146 81) scale(.6)"/></g>
+  <path d="M0 93Q40 70 98 110T227 98L324 73V354H0Z" fill="#183553"/>
+  <path d="M0 114L39 92L106 157L149 120L214 165L290 110L324 130V194H0Z" fill="url(#hatch)"/>
+  <path d="M0 138L84 179L125 151L178 180L278 139L324 157V238H0Z" fill="#284c69"/>
+  <g fill="none" stroke="#8dacc1" stroke-width="1" opacity=".35">${hills}</g>
+  <path d="M0 219Q64 182 133 213T324 195V354H0Z" fill="#142c49"/>
+  <path d="M191 166C64 194 289 221 161 249S97 298 152 312Q208 326 154 354H227Q254 320 165 302C64 281 182 269 214 243S112 188 191 166" fill="#42718b"/>
+  <path d="M182 171C89 198 285 219 171 251S99 295 156 308Q225 326 170 354M137 275Q84 289 171 306T197 354M144 318L163 323M176 339H188M155 297L169 301" fill="none" stroke="#b5c9ce" opacity=".65"/>
+  <path d="M0 285L59 257L144 325L92 354H0ZM213 354L232 290L280 251L324 271V354Z" fill="#254664"/>
+  <path d="M0 285L59 257L144 325L92 354H0ZM213 354L232 290L280 251L324 271V354Z" fill="url(#hatch)"/>
+  <g opacity=".85"><use href="#roof" transform="translate(36 148) scale(.95)"/><use href="#roof" transform="translate(36 139) scale(.72)"/><use href="#roof" transform="translate(36 132) scale(.56)"/>
+  <use href="#roof" transform="translate(266 282) scale(1.12)"/><use href="#roof" transform="translate(293 273) scale(.74)"/><use href="#roof" transform="translate(246 291) scale(.72)"/></g>
+  ${woods.map(([x,y,s])=>`<use href="#pine" transform="translate(${x} ${y}) scale(${s})"/>`).join('')}
+  <path d="M0 306Q47 283 110 354H0ZM219 354Q263 296 324 311V354Z" fill="#10243b"/>
+  <rect width="324" height="354" fill="url(#weft)"/>
+  <g opacity=".8"><use href="#border" y="6"/><use href="#border" y="348"/></g>
+  <rect x="3" y="3" width="318" height="348" fill="none" stroke="#dcd9c3" stroke-width=".7" stroke-dasharray="4 3"/>`;
+}
+
+// 远景复用山路图的织纹、远山和松树，近景按奇遇绘制。
+function eventArt(scene,id){
+  const repeat = (n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join('');
+  const gold = '#f4c48d', ink='#10263e';
+  const temple = ['tower','shrine','house','forge'].includes(scene);
+  const dark = ['tower','shrine','tree','boat','water'].includes(scene);
+  const river = ['water','boat'].includes(scene);
+  const fabric = `<path fill="#ad402f" d="M-27-41h54v32l-27 8-27-8Z"/>
+    <path d="M-25-36h50M-25-12l25 7 25-7" fill="none" stroke="${gold}" stroke-dasharray="2 2"/>
+    <path fill="none" d="M-12-23 0-34 12-23 0-12ZM-6-23 0-28 6-23 0-18Z"/>`;
+  const roof = `<path d="M-45-37Q-27-32-5-52L0-61 5-52Q27-32 45-37L39-29H-39Z" fill="${ink}"/>
+    <path d="M-40-33H40M-6-50H6" fill="none"/>
+    ${repeat(11,i=>`<path d="M${(i-5)*2}-46L${(i-5)*6}-34" stroke-width=".6"/>`)}`;
+  const lantern = (x,y)=>`<g transform="translate(${x} ${y})"><circle r="20" fill="url(#evGlow)" stroke="none"/><path d="M0-17V13" stroke="${gold}"/><rect x="-5" y="-7" width="10" height="14" rx="4" fill="#d54c31"/><path d="M-4-5H4M-4 5H4M0-4V4" stroke="#ffe5a5"/></g>`;
+  let motif = '';
+  if (temple){
+    motif = `<path d="M-46 0h92l-8-5h-76ZM-32-5V-32H32V-5Z"/>
+      <path fill="#7c372d" d="M-23-5V-29H23V-5Z"/>
+      ${repeat(5,i=>`<path d="M${i*9-18}-25v16" stroke="#e69460"/>`)}
+      ${roof}${scene==='tower'?'<g transform="translate(0 -21) scale(.76)">'+roof+'</g><g transform="translate(0 -38) scale(.52)">'+roof+'</g>':''}
+      ${lantern(-35,-14)}${lantern(35,-14)}
+      ${scene==='forge'?'<path d="M-11 0Q-16-12-6-21L-4-13Q2-21 1-30Q19-8 10 0Z" fill="#ff803f"/>':scene==='shrine'?'<path d="M-9-6L0-24 9-6Z" fill="#efb257"/><circle cy="-22" r="5" fill="#ffde91"/>':''}`;
+  } else if (scene==='tree'){
+    motif = `<path d="M-25 0Q-4-8-7-32L-35-51-55-45-37-55-48-71-29-56-9-48-13-76 0-50 17-67 33-69 15-57 8-36 40-51 55-68 48-46 14-26Q3-6 27 0Z"/>
+      ${repeat(9,i=>`<path d="M${i*10-40} ${Math.abs(4-i)*-4-34}v${i%3*6+13}l3 5-3 3-3-3Z" stroke="#f38360" fill="#c33621"/>`)}
+      ${id==='web'?'<path d="M8-42Q40-26 53-57M10-49Q34-43 46-56M18-60L45-28M38-53L27-16" fill="none"/><path d="M0-20Q-27-51-16-25L-10-21Q-20-7 0-17Q20-7 10-21L16-25Q27-51 0-20" fill="#f4e4c8"/>':''}`;
+  } else if (scene==='pack'){
+    motif = `<path d="M-30-38Q-42-74 1-68Q42-72 30-38L5-19Z" stroke-width="4"/>
+      <path d="M-32-43L-24-2H24L32-43Z" fill="#82543b"/>
+      ${repeat(6,i=>`<path d="M${i-30} ${i*6-39}h${60-i*2}" stroke="#ebac70" stroke-dasharray="5 2"/>`)}
+      <path d="M-32-42Q-4-58 32-42L29-35H-29Z" fill="#567d95"/>${fabric}`;
+  } else if (scene==='loom'||scene==='stall'){
+    motif = `<path d="M-36 0V-53H36V0M-46-13H46M-29-48V0M29-48V0" stroke-width="3" fill="none"/>
+      ${scene==='stall'?`<path d="M-47-38L-31-61H31L47-38Z" fill="#be4a32"/>${repeat(5,i=>`<path d="M${i*18-45}-38q9 14 18 0" fill="#dd9966"/>`)}`:repeat(13,i=>`<path d="M${i*4-24}-50v19" stroke="#e3be88"/>`)}
+      ${fabric}${lantern(-40,-21)}${lantern(40,-21)}
+      ${id==='stitch'?'<path d="M-22-10L19-51" stroke-width="2"/><ellipse cx="20" cy="-52" rx="2" ry="4" transform="rotate(40 20 -52)"/>':''}`;
+  } else if (scene==='boat'){
+    motif = `<path d="M-60-17Q0-6 60-17L45-2H-42ZM-32-14Q-24-60 19-42L32-14Z"/>
+      ${repeat(6,i=>`<path d="M${i*8-30}-15l9-24" stroke="#ae997a"/>`)}
+      <path d="M39-14V-51H53M-39-28L-68 8"/>${lantern(51,-34)}`;
+  } else {
+    motif = `<path d="M-48-4L-22-30-9-26 9-48 27-20 44-14 55-2Z"/>
+      <path d="M-9-26Q18-31 6-4L23 3H-10Q12-16-9-26" fill="#9bced6"/>
+      ${repeat(3,i=>`<ellipse cy="${i*3}" rx="${i*9+14}" ry="${i+1}" fill="none"/>`)}`;
+  }
+  return `<svg class="visit-art" viewBox="0 0 324 120" aria-hidden="true">
+    <defs><radialGradient id="evGlow"><stop stop-color="#ffb057" stop-opacity=".8"/><stop offset="1" stop-color="#f28345" stop-opacity="0"/></radialGradient></defs>
+    ${printLandscape()}
+    <rect width="324" height="120" fill="${dark?'#081738':'#cc6946'}" opacity="${dark?'.44':'.1'}"/>
+    ${dark?'<circle cx="62" cy="39" r="22" fill="#f9e5bc"/>':''}
+    <path d="M0 96L58 79 110 90 197 83 246 92 324 68V120H0Z" fill="${river?'#45758a':ink}"/>
+    ${repeat(13,i=>`<use href="#pine" transform="translate(${i<6?i*17:324-(i-6)*14} ${100+i%4*4}) scale(${.53+Math.cos(i)*.42+(i<2||i===6?1:0)})"/>`)}
+    <g stroke="#91afbe" opacity=".6">${repeat(25,i=>`<path d="M${i*53%310} ${96+i*7%17}h${i%5*4+5}"/>`)}</g>
+    <g transform="translate(${river?174:167} 100)" fill="${ink}" stroke="${gold}" stroke-linejoin="round">${motif}</g>
+    <g fill="#ffdaa2">${repeat(24,i=>`<circle cx="${i*89%310+7}" cy="${i*47%92+12}" r="${i%3*.38+.35}"/>`)}</g>
+    <rect width="324" height="120" fill="url(#weft)"/><use href="#border" y="114"/><rect x="3" y="3" width="318" height="114" fill="none" stroke="#f4e1b9" stroke-dasharray="3 3"/>
+  </svg>`;
+}
+
+function randomEntry(list){ return list[Math.floor(Math.random()*list.length)]; }
+
+function visitOptions(id){
+  const owned = new Set(state.items.map(it=>it.type));
+  const options = [];
+  for (const spec of CFG.encounters[id][4]){
+    if (spec.unsew){
+      for (const it of state.items) it.affixes.forEach((key,slot)=>{
+        const title = `拆下${CFG.items[it.type].name} · ${CFG.affixes[key].name}`;
+        options.push({title,uid:it.uid,key,slot,detail:`第${Math.floor(it.pos/CFG.grid.cols)+1}行第${it.pos%CFG.grid.cols+1}列 · 第${slot+1}槽退回词条囊`});
+      });
+      if (!options.length) options.push({title:'在树下祈福',max:3});
+      continue;
+    }
+    const o = {...spec};
+    if (spec.pool || spec.tier || spec.match){
+      let keys = spec.pool || CFG.rarity.tiers[spec.tier]?.types;
+      if (spec.match){
+        const mates = CFG.synergy.pairs.flatMap(([a,b])=>[...(owned.has(a)?[b]:[]),...(owned.has(b)?[a]:[])]);
+        keys = [...new Set(mates)].filter(k=>grade(k)===1);
+        if (!keys.length) keys = CFG.rarity.tiers[1].types;
+      }
+      keys = keys.filter(k=> (k!=='dart'||state.maxChain>=4) && (k!=='knot'||state.items.some(it=>medicine(it.type))));
+      const fresh = keys.filter(k=>!owned.has(k));
+      o.item = randomEntry(fresh.length ? fresh : keys);
+      if (!o.item) continue;
+    }
+    options.push(o);
+  }
+  options.push({title:'歇脚赶路',heal:6,rest:true});
+  return options;
+}
+function visitBlock(o){
+  if (o.coins>state.coins) return '铜钱不足';
+  if (o.threads>state.threads) return '针线不足';
+  if (o.blood>=state.player.hp) return '气血不足';
+  if ((o.affix || o.uid) && state.pouch.length>=CFG.mechanics.affixPouchLimit) return '词条囊已满';
+  if (o.affix && !eligibleReward({kind:'affix',key:o.affix})) return '无适用空槽';
+  if (o.item && !eligibleReward({kind:'item',key:o.item})) return '没有可换物品';
+  if (o.uid && itemByUid(o.uid)?.affixes[o.slot]!==o.key) return '词条已变动';
+  if (o.heal && !o.rest && !o.item && !o.affix && state.player.hp===state.player.maxHp) return '气血已满';
+  return '';
+}
+function visitTerms(o){
+  const cost=[], gain=[];
+  for (const [n,label] of [[o.threads,'针线'],[o.coins,'铜钱'],[o.blood,'气血']]){
+    if (n>0) cost.push(n+' '+label);
+    if (n<0) gain.push(label+' +'+(-n));
+  }
+  if (o.item) gain.push(CFG.rarity.tiers[grade(o.item)].name+' · '+CFG.items[o.item].name);
+  if (o.affix) gain.push(CFG.affixes[o.affix].name+'入囊');
+  if (o.uid) gain.push('退回词条囊');
+  if (o.max) gain.push('气血及上限 +'+o.max);
+  if (o.heal){
+    const amount = Math.min(o.heal,state.player.maxHp-state.player.hp);
+    if (amount) gain.push('气血 +'+amount);
+    else if (o.rest) gain.push('气血已满，直接离开');
+  }
+  return [cost.join(' + ')||'免费', gain.join(' · ')];
+}
+function beginVisit(receipt){
+  hideResult();
+  const i = state.stageIndex, branch = state.routes[i]?.choice ?? 0;
+  const id = state.stops[i][branch];
+  state.boardInfo = analyzeBoard();
+  state.visit = {id,receipt,options:visitOptions(id)};
+  drawVisit(-1);
+  els.craftBody.scrollTop = 0;
+}
+function drawVisit(index){
+  const {id,options} = state.visit;
+  const [name,story,scene] = CFG.encounters[id];
+  craft = {mode:'visit',index};
+  let html = eventArt(scene,id)+`<p class="visit-story">${story}</p>
+    <div class="visit-wallet">气血 ${state.player.hp}/${state.player.maxHp}　针线 ${state.threads}　铜钱 ${state.coins}</div>`;
+  options.forEach((o,j)=>{
+    const [cost,gain] = visitTerms(o), reason=visitBlock(o);
+    const location = o.uid ? o.detail.split(' · ')[0]+' · ' : '';
+    html += `<button type="button" class="visit-option" data-event="${j}" aria-pressed="${index===j}" ${reason?'disabled':''}>
+      <b>${o.title}</b><small>${reason||cost}</small><span>${location}${gain}${reason?' · 需 '+cost:''}</span></button>`;
+  });
+  const o = options[index], swap = o?.item && firstEmptyPos()<0;
+  const note = !o ? '择一而行，确认后生效。' : o.item ? intrinsicText(o.item)+(swap?' · 需替换旧物品':'') :
+    o.affix ? affixShortText(o.affix,CFG.affixes[o.affix].value)+' · 布阵时免费装配' : o.detail || visitTerms(o).join(' → ');
+  html += craftFooter(esc(note),swap?'选择替换物品':'确认并布阵',o && !visitBlock(o));
+  showCraft(name,(activeRoute()?.name || '山脚')+' · 战后奇遇',html,o?'[aria-pressed=true]':'.visit-option:enabled','');
+}
+function resolveVisit(){
+  const v = state.visit;
+  if (!v || state.phase!=='victory') return;
+  const o = v.options[craft.index];
+  if (!o || visitBlock(o)) return;
+  const [cost,gain] = visitTerms(o);
+  if (o.item){
+    const pos = firstEmptyPos();
+    if (pos<0){
+      if (craft.mode!=='replace') return showReplacement(craft.index);
+      const old = itemByUid(craft.uid);
+      if (!old || replacementBlock(old,o.item)) return;
+      state.pouch.push(...old.affixes);
+      state.items[state.items.indexOf(old)] = {...createItem(o.item,old.pos),reward:true};
+    } else state.items.push({...createItem(o.item,pos),reward:true});
+  }
+  if (o.affix && !storeAffix(o.affix)) return;
+  if (o.uid){
+    if (!storeAffix(o.key)) return;
+    itemByUid(o.uid).affixes.splice(o.slot,1);
+  }
+  state.coins -= o.coins || 0;
+  state.threads -= o.threads || 0;
+  state.player.maxHp += o.max || 0;
+  state.player.hp = Math.min(state.player.maxHp,state.player.hp+(o.max||0)+(o.heal||0)-(o.blood||0));
+  state.visit = null;
+  hideCraft();
+  nextStage([`${CFG.encounters[v.id][0]} · ${o.title}，${cost} → ${gain}。`,v.receipt]);
+}
+
+function afterLoot(receipt){
+  const index = state.stageIndex+1;
+  if (state.stops[state.stageIndex]) return beginVisit(receipt);
+  if (!state.routes[index]) return nextStage(receipt);
+  hideResult();
+  craft = {mode:'route',index,receipt,side:null};
+  drawAtlas();
+}
+function selectRoad(side){
+  if (craft?.mode !== 'route' || ![0,1].includes(side)) return;
+  craft.side = side;
+  drawAtlas();
+}
+function confirmRoad(){
+  if (craft?.mode !== 'route' || state.phase !== 'victory') return;
+  const {index,side,receipt} = craft;
+  const route = state.routes[index];
+  if (side === null || index !== state.stageIndex+1 || route.choice !== null) return;
+  route.choice = side;
+  state.runOrder[index] = route.keys[side];
+  hideCraft();
+  nextStage(receipt);
+}
+
+function roadMap(pending,side){
+  const rows = [[[95,321]],[[164,272]],[[67,213],[257,213]],[[162,157]],[[67,94],[257,94]],[[162,39]]];
+  let roads = '', badges = '';
+  rows.forEach((row,index)=>row.forEach(([x,y],j)=>{
+    const fork = state.routes[index];
+    const key = fork ? fork.keys[j] : state.runOrder[index];
+    const boss = index === 5;
+    const active = pending === index;
+    const current = !pending && index === state.stageIndex;
+    const chosen = active ? side : fork?.choice;
+    const skipped = fork && chosen != null && j !== chosen;
+    const visited = index <= state.stageIndex && !skipped;
+    const selected = active && side === j;
+    if (index){
+      rows[index-1].forEach(([px,py],k)=>{
+        const old = state.routes[index-1];
+        const faded = skipped || (old && old.choice != null && old.choice !== k);
+        const sewn = !faded && (visited || selected);
+        const path = `M${px} ${py}C${px} ${py-32} ${x} ${y+32} ${x} ${y}`;
+        roads += `<g opacity="${faded ? .16 : 1}"><path d="${path}" stroke="#0c243c" stroke-width="6"/>
+          <path d="${path}" stroke="${sewn ? '#fa6846' : '#ebdec2'}" stroke-width="${sewn?3:1.8}" stroke-dasharray="${sewn?'none':'4 4'}"/>
+          ${sewn ? `<path d="${path}" stroke="#ffc69a" stroke-width="1" stroke-dasharray="3 6"/>` : ''}</g>`;
+      });
+    }
+    const lit = selected || current;
+    const r = boss ? 25 : 18;
+    const rim = lit ? '#ffb58a' : active ? '#ffdfa8' : visited ? '#ef886b' : '#e2e5d9';
+    const title = CFG.enemies[key].name;
+    const place = fork ? CFG.routes[index][j].name : ['启程','第二场','','第四场','','山主'][index];
+    const label = fork ? title : place + ' · ' + title;
+    const w = fork ? 56 : boss ? 108 : 102;
+    const dx = fork ? -w/2 : index === 1 ? -w-24 : r+8;
+    const dy = fork ? 20 : -10;
+    badges += `<g transform="translate(${x} ${y})" opacity="${skipped && !active ? .33 : 1}" ${active ? `data-node="${j}" style="cursor:pointer"` : ''}>
+      <title>${esc(place+' · '+title)}</title>
+      ${boss? `<circle r="31" fill="#0e263f" stroke="#edbd87" stroke-width="3" stroke-dasharray="1 3"/><circle r="28" fill="none" stroke="#edbd87"/>`:''}
+      <circle r="${r+2}" fill="#10273f" stroke="${rim}" stroke-width="${lit?3:1}"/>
+      <circle r="${r-1}" fill="${lit?'#a83325':'#203e5d'}" stroke="${rim}" stroke-dasharray="2 3"/>
+      <g transform="scale(${boss ? 0.33 : 0.225}) translate(-64 -64)">${ENEMY_ART[key]}</g>
+      <rect x="${dx}" y="${dy}" width="${w}" height="19" rx="2" fill="${lit?'#a83325':'#10243c'}" stroke="${rim}" stroke-width=".7"/>
+      <text x="${dx+w/2}" y="${dy+13.6}" fill="#fff4da" text-anchor="middle" font-size="12" font-weight="700">${esc(label)}</text>
+      ${visited && !current ? '<path d="M9-16l4 5 8-10" stroke="#ffb891" fill="none" stroke-width="3"/>' : ''}
+      ${active ? `<rect x="-32" y="-23" width="64" height="64" fill="transparent"/>` : ''}
+    </g>`;
+  }));
+  return `<svg class="road-map" viewBox="0 0 324 354" role="img" aria-label="由下至上，红线标出行程，虚线为待选路线">${printLandscape()}<g fill="none">${roads}</g>${badges}</svg>`;
+}
+function roadSummary(def){
+  const hits = def.cycle.map(a=>a.kind === 'listen' ? listenDamage(a,state.maxChain) : a.kind === 'attack' ? a.damage*hitCount(a) : 0);
+  return `气血 ${def.maxHp} · 最高攻击 ${Math.max(...hits)}`;
+}
+function drawAtlas(){
+  const {index,side} = craft;
+  const picking = craft.mode === 'route';
+  const bossName = CFG.enemies[state.runOrder[5]].name;
+  let html = roadMap(index,side);
+  let focus = null;
+  if (picking){
+    const routes = CFG.routes[index];
+    html += '<div class="road-choices">';
+    routes.forEach((route,j)=>{
+      const def = buildEnemyDef(index,j);
+      const gift = route.floor === 2 ? '保底珍奇' : route.floor === 1 ? '保底精良或更高' : '常规三选一';
+      html += `<button type="button" data-road="${j}" aria-pressed="${side===j}">
+        <strong>${route.name}</strong><span>${def.name}</span>
+        <small>${roadSummary(def)}</small><b>${gift}</b><span class="stop-name">◇ ${CFG.encounters[state.stops[index][j]][0]}</span></button>`;
+    });
+    html += '</div>';
+    const info = side === null ? '选择一条山路，查看行动与沿途奇遇。' :
+      buildEnemyDef(index,side).cycle.map(a=>a.name + (a.kind==='attack'?' '+actionValueText(a):a.kind==='guard'?' +'+a.armor:'')).join(' → ');
+    const hints = {
+      tree:'免费拆缝或用 3 针线换厚织',weaver:'3 针线织回纹，或 5 铜钱买绣衣',
+      clinic:'2 针线调药，或 5 铜钱买药草包',ferry:'7 铜钱寻搭档，或 3 针线增气血上限',
+      shrine:'献 7 气血换珍奇，或 7 铜钱换灼烧',kiln:'6 铜钱购火器，或 3 针线换灼烧',
+      web:'4 针线换银蝶，或献 4 气血换锋利',tower:'10 铜钱和 3 针线换珍奇，或 3 针线寻搭档'
+    };
+    const hint = side===null ? '' : '<br>'+hints[state.stops[index][side]];
+    html += craftFooter(esc(info)+hint,side===null?'选路后布阵':`走${routes[side].name} · 进入布阵`,side!==null);
+    focus = `[data-road="${side ?? 0}"]`;
+  } else {
+    html += '<div class="road-legend">自下而上　<span>━</span> 已走　┄ 待行　·　暗色为未选</div>';
+    html += `<p class="road-fork">战后奇遇　第一场 · ${CFG.encounters[state.stops[0][0]][0]}</p>`;
+    for (const n of [2,4]){
+      const fork = state.routes[n];
+      const labels = CFG.routes[n].map((r,j)=>r.name+' · '+CFG.encounters[state.stops[n][j]][0]);
+      html += `<p class="road-fork">第${cnNum(n+1)}场　${fork.choice===null ? labels.join(' / ') : '已选 '+labels[fork.choice]}</p>`;
+    }
+    html += `<p class="road-fork">第六场　${bossName} · 气血 ${buildEnemyDef(5).maxHp}</p>`;
+  }
+  showCraft(picking?'择路而行':'山野行旅图',
+    picking ? `第${cnNum(index+1)}场 · 气血 ${state.player.hp}/${state.player.maxHp} · 针线 ${state.threads} · 铜钱 ${state.coins}` : `${stageLabel()} · 六场冒险`,html,focus,picking?'':'合上');
+  if (!picking) els.craftClose.focus({preventScroll:true});
+  if (side == null) els.craftBody.scrollTop = 0;
+}
+
+function hideResult(){
+  els.resultOverlay.hidden = true;
+  els.resultPanel.classList.remove('is-lose');
+}
+
+// 清空飘字与临时动画类
+function clearStageFx(){
+  els.enemyFloatLayer.innerHTML = '';
+  els.playerFloatLayer.innerHTML = '';
+  els.enemyFigure.className = 'enemy-figure';
+  els.playerVitals.className = 'p-vitals';
+  els.burnBadge.classList.remove('bump');
+  els.enemyArmorBadge.classList.remove('show');
+}
+
+// 把当前场次的敌人信息写到界面（名字、称号、剪影、气血条标签、场次）
+function applyStageUI(){
+  const def = state.enemyDef;
+  els.enemyName.textContent = def.name;
+  const road = activeRoute();
+  els.enemyDesc.textContent = road ? road.name + ' · ' + (road.floor ? '胜后保底' + (road.floor===1?'精良以上':'珍奇') : '常规奖励') : def.desc || '';
+  els.enemyKind.textContent = def.second ? (state.enemy.phaseStart > 1 ? '山主 · 二阶段' : '山主 · 一阶段')
+    : def.epithet + (def.boosted ? (state.stageIndex === 4 ? ' · 精英' : ' · 强化') : '');
+  if (def.second && state.enemy.phaseStart > 1) els.enemyDesc.textContent = '第二阶段 · ' + cycleNames().replaceAll(' → ','·');
+  els.enemyHp.setAttribute('aria-label', `${def.name}气血`);
+  els.enemyArt.innerHTML = ENEMY_ART[def.key] || ENEMY_ART.hedgehog || '';
+  els.stageNo.textContent = stageLabel();
+  els.stageTotal.textContent = (CFG.easy ? '轻松 · ' : '') + (CFG.stages.total === 6 ? '共六场 · 山路图' : '共三场');
+}
+
+// 开场 / 重开：从第一场开始的一局
+function resetGame(focusAfter){
+  hideCraft();
+  closeGuide(true);
+  hideResult();
+  if (drag) cancelDrag();
+  if (threadDrag) cancelThreadDrag(true);
+  stopChainAnim();
+
+  state = {
+    phase: 'prep',
+    turn: 1,
+    stageIndex: 0,
+    runOrder: [],
+    routes: {},
+    enemyDef: null,
+    maxChain: CFG.mechanics.maxChain,
+    lastHeal: 0,
+    chainUpgraded: false,
+    selectedUid: null,
+    hoverUid: null,
+    chain: [],
+    player: { hp: CFG.start.playerHp, maxHp: CFG.start.playerHp, armor: CFG.start.playerArmor },
+    enemy: null,
+    coins: CFG.start.coins,
+    threads: CFG.start.threads,
+    pouch: [],
+    rewardOptions: null,
+    items: [],
+    log: [],
+    stats: { turns: 0, damageDealt: 0, damageTaken: 0 },
+    runStats: { turns: 0, damageDealt: 0, damageTaken: 0 },
+    boardInfo: null,
+    uidSeq: 0
+  };
+  planRun();
+  for (const key of CFG.start.pouch) storeAffix(key);
+  state.enemyDef = buildEnemyDef(0);
+  state.enemy = createEnemy(state.enemyDef);
+
+  applyTimingCss();
+  buildGuide();
+  document.documentElement.style.setProperty('--size', CFG.grid.cell + 'px');
+  initCells();   // 按当前 CFG.grid 重建格子（调了行列或格大小后 reset 也会生效）
+  applyStageUI();
+
+  // 初始摆放 + 调试 / 试玩追加物品
+  for (const entry of CFG.start.layout) addConfiguredItem(entry, false, 'start.layout');
+  for (const entry of (CFG.devExtraItems || [])) addConfiguredItem(entry, true, 'devExtraItems');
+
+  clearStageFx();
+  refreshBoard();
+
+  // 初始两条战报（最新在上）
+  state.log = [
+    `点「开打」进入战斗；本次连打${cnNum(CFG.stages.total)}场，战前可自由摆放。`,
+    `敌人按顺序循环：${cycleNames()}。`
+  ];
+  renderLog();
+  syncOverlayLock();
+
+  if (focusAfter){
+    setTimeout(() => {
+      window.scrollTo(0, 0);
+      els.fightBtn.focus({ preventScroll: true });
+    }, 0);
+  }
+}
+
+// 场间过渡：保留气血、背包与已得资源；葫芦次数重置、敌人换下一场、可以整理背包
+function nextStage(receipt){
+  const nextIndex = state.stageIndex + 1;
+  if (state.phase !== 'victory' || state.rewardOptions || state.visit || nextIndex >= CFG.stages.total) return;
+  hideResult();
+  if (drag) cancelDrag();
+  if (threadDrag) cancelThreadDrag(true);
+
+  state.listening = 0;
+  state.stageIndex = nextIndex;
+  state.enemyDef = buildEnemyDef(nextIndex);
+  state.enemy = createEnemy(state.enemyDef);
+  state.phase = 'prep';
+  state.turn = 1;
+  state.chain = [];
+  state.selectedUid = null;
+  state.hoverUid = null;
+  for (const item of state.items){
+    if (medicine(item.type)) item.usesLeft = medicine(item.type).usesPerBattle;
+  }
+  state.player.armor = 0;
+  state.stats = { turns: 0, damageDealt: 0, damageTaken: 0 };
+  state.lastHeal = 0;
+  state.chainUpgraded = false;
+
+  clearStageFx();
+  applyStageUI();
+  refreshBoard();
+
+  state.log = [
+    ...[receipt].flat(),
+    `${stageLabel()}：${state.enemyDef.name}。先整理背包，摆好点「开打」。`,
+    `敌人按顺序循环：${cycleNames()}。`
+  ];
+  renderLog();
+  syncOverlayLock();
+
+  setTimeout(() => {
+    window.scrollTo(0, 0);
+    els.fightBtn.focus({ preventScroll: true });
+  }, 0);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   战前摆放：点选交换 / 拖拽（仅布阵阶段）
+   ═══════════════════════════════════════════════════════════════ */
+function canMoveNow(){ return !!state && state.phase === 'prep' && !els.game.inert; }
+
+function startBattle(){
+  if (!canMoveNow()) return;
+  if (drag) cancelDrag();
+  state.phase = 'player';
+  state.selectedUid = null;
+  state.hoverUid = null;
+  pushLog(`开打！按住物品拖出红线，串联最多 ${state.maxChain} 件相邻物品。`);
+  refreshBoard();
+}
+
+function handleCellClick(idx){
+  if (els.game.inert) return;
+  if (performance.now() < suppressClickUntil) return;
+  const item = itemAtPos(idx);
+  const p = state.phase;
+
+  if (p === 'player'){
+    // 战斗中单击只用于细看，不出手；出手必须拖动红线
+    if (!item){
+      if (state.selectedUid){
+        state.selectedUid = null;
+        renderBoard(state.boardInfo); renderChrome(); updateInspect();
+      }
+      return;
+    }
+    state.selectedUid = state.selectedUid === item.uid ? null : item.uid;
+    state.hoverUid = null;
+    renderBoard(state.boardInfo); renderChrome(); updateInspect();
+    return;
+  }
+  if (p !== 'prep') return;
+
+  if (item){
+    if (!state.selectedUid){
+      state.selectedUid = item.uid;
+      renderBoard(state.boardInfo); renderChrome(); updateInspect();
+      return;
+    }
+    if (state.selectedUid === item.uid){
+      state.selectedUid = null;
+      renderBoard(state.boardInfo); renderChrome(); updateInspect();
+      return;
+    }
+    const selected = itemByUid(state.selectedUid);
+    if (!selected){
+      state.selectedUid = item.uid;
+      renderBoard(state.boardInfo); renderChrome(); updateInspect();
+      return;
+    }
+    attemptMove(selected.uid, idx);   // 交换两件
+    return;
+  }
+
+  // 点了空格
+  if (!state.selectedUid) return;
+  const selected = itemByUid(state.selectedUid);
+  if (!selected){
+    state.selectedUid = null;
+    renderBoard(state.boardInfo); renderChrome(); updateInspect();
+    return;
+  }
+  attemptMove(selected.uid, idx);     // 移到空格
+}
+
+function attemptMove(uid, targetIdx){
+  if (!canMoveNow()) return false;
+  const item = itemByUid(uid);
+  if (!item || !inBounds(targetIdx) || targetIdx === item.pos) return false;
+
+  const other = itemAtPos(targetIdx);
+  const from = item.pos;
+
+  item.pos = targetIdx;
+  if (other) other.pos = from;
+
+  state.selectedUid = null;
+  state.hoverUid = null;
+
+  refreshBoard();
+  const placed = [uid];
+  if (other) placed.push(other.uid);
+  animatePlaced(placed);
+
+  SFX.place();
+  return true;
+}
+
+/* ── 战前拖拽（鼠标 / 触屏通用） ───────────────────────── */
+function removeGhost(ghost){
+  if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+}
+function cleanupDrag(d){
+  if (!d) return;
+  removeGhost(d.ghost);
+  if (d.cell) d.cell.classList.remove('is-lifted');
+  if (d.targetIdx != null && cells[d.targetIdx]) cells[d.targetIdx].classList.remove('is-drop');
+}
+function cancelDrag(){
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  cleanupDrag(d);
+  if (d.active) suppressClickUntil = performance.now() + 200;
+}
+
+function startDragVisual(){
+  const it = itemByUid(drag.uid);
+  if (!it) return;
+  const ghost = document.createElement('div');
+  ghost.className = 'drag-ghost';
+  ghost.innerHTML = `<span class="cell-art">${ICONS[it.type] || ''}${sealsHtml(it)}${gradeStitches(it.type)}</span>`;
+  document.body.appendChild(ghost);
+  drag.ghost = ghost;
+  drag.cell.classList.add('is-lifted');
+  moveGhostTo(drag.startX, drag.startY);
+}
+function moveGhostTo(x, y){
+  if (!drag || !drag.ghost) return;
+  const half = drag.size / 2;
+  drag.ghost.style.transform = `translate3d(${x - half}px, ${y - half}px, 0) rotate(-6deg)`;
+}
+function updateDragTarget(x, y){
+  if (!drag) return;
+  const under = document.elementFromPoint(x, y);
+  const cell = under && under.closest ? under.closest('.cell') : null;
+  let idx = (cell && els.bagEl.contains(cell)) ? Number(cell.dataset.idx) : null;
+  if (idx === drag.sourceIndex) idx = null;
+  if (idx === drag.targetIdx) return;
+  if (drag.targetIdx != null && cells[drag.targetIdx]) cells[drag.targetIdx].classList.remove('is-drop');
+  drag.targetIdx = idx;
+  if (idx != null && cells[idx]) cells[idx].classList.add('is-drop');
+}
+
+/* ── 战斗拖红线（按住物品，滑到相邻物品上即可接上，最多 maxChain 件） ── */
+function threadDragActivate(e){
+  const td = threadDrag;
+  if (!td) return;
+  td.active = true;
+  suppressClickUntil = performance.now() + 350;
+  try { td.cell.setPointerCapture(e.pointerId); } catch (err) {}
+  if (state.selectedUid){
+    state.selectedUid = null;
+    renderBoard(state.boardInfo);
+  }
+  state.hoverUid = null;
+  applyChainClasses(td.chain);
+  updateInspect();
+  paintThreadCanvas();
+}
+function threadDragMovePointer(e){
+  const td = threadDrag;
+  if (!td) return;
+  td.pointerX = e.clientX;
+  td.pointerY = e.clientY;
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const cell = under && under.closest ? under.closest('.cell') : null;
+  if (cell && els.bagEl.contains(cell)){
+    const it = itemAtPos(Number(cell.dataset.idx));
+    if (it && !td.chain.includes(it.uid) && td.chain.length < state.maxChain){
+      const last = itemByUid(td.chain[td.chain.length - 1]);
+      if (last && neighborsOf(last.pos).includes(it.pos)){
+        td.chain.push(it.uid);
+        applyChainClasses(td.chain);
+        updateInspect();
+        SFX.stitch();
+      }
+    }
+  }
+  paintThreadCanvas();
+}
+function paintThreadCanvas(){
+  const act = getEnemyAction(state.turn);
+  if (act.kind === 'listen') els.intentValue.textContent = actionValueText(act);
+  const td = threadDrag;
+  if (!td || !td.active) return;
+  const br = els.canvas.getBoundingClientRect();
+  const x = clamp(td.pointerX - br.left, 2, Math.max(2, br.width - 2));
+  const y = clamp(td.pointerY - br.top, 2, Math.max(2, br.height - 2));
+  drawChainFrame(td.chain, 1, { x, y });
+}
+function cancelThreadDrag(silent){
+  if (!threadDrag) return;
+  const td = threadDrag;
+  threadDrag = null;
+  if (td.active) suppressClickUntil = performance.now() + 200;
+  if (state){
+    applyChainClasses(state.chain);
+    renderHud();
+    updateInspect();
+    if (!silent) drawChainFrame(state.chain, 1, null);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   战斗结算
+   ═══════════════════════════════════════════════════════════════ */
+// 对敌人造成伤害：先扣护甲，再扣气血；ignoreArmor 用于灼烧
+function dealDamageToEnemy(amount, opts){
+  opts = opts || {};
+  const e = state.enemy;
+  const raw = Math.max(0, amount);
+  let absorbed = 0;
+  if (!opts.ignoreArmor && e.armor > 0){
+    absorbed = Math.min(e.armor, raw);
+    e.armor -= absorbed;
+  }
+  const hpLoss = Math.min(e.hp, Math.max(0, raw - absorbed));
+  e.hp -= hpLoss;
+  state.stats.damageDealt += hpLoss;
+  if (absorbed > 0){
+    spawnFloatAt(els.enemyFloatLayer, `甲 -${fmtNum(absorbed)}`, 'is-buff', 86, 26);
+  }
+  if (hpLoss > 0){
+    const fx = nextEnemyFloatX();
+    spawnFloatAt(els.enemyFloatLayer, `-${fmtNum(hpLoss)}`, 'is-dmg', fx, 46 + (floatSeq % 2) * 8);
+  }
+  if (absorbed > 0 || hpLoss > 0){
+    shakeEnemy();
+    SFX.hit();
+  }
+  return { raw, absorbed, hpLoss };
+}
+
+// 敌人一段攻击：先扣我方护甲再扣气血。multi 用于多段攻击（连扑 / 乱舞）时标注第几段
+function enemyAttackOnce(act, multi){
+  const raw = Math.max(0, act.damage);
+  const absorbed = Math.min(state.player.armor, raw);
+  state.player.armor -= absorbed;
+  const loss = Math.min(state.player.hp, Math.max(0, raw - absorbed));
+  state.player.hp -= loss;
+  state.stats.damageTaken += loss;
+
+  lungeEnemy();
+  shakePlayer();
+  SFX.hit();
+  const segOffset = multi ? (multi.hit - 1) * 16 : 0;   // 多段攻击时飘字逐段错开
+  if (absorbed > 0) spawnFloatAt(els.playerFloatLayer, `护甲 -${fmtNum(absorbed)}`, 'is-buff', 280, 48 + segOffset);
+  if (loss > 0) spawnFloatAt(els.playerFloatLayer, `-${fmtNum(loss)}`, 'is-dmg', 326, 44 + segOffset);
+
+  let detail;
+  if (absorbed > 0 && loss > 0) detail = `护甲抵消 ${fmtNum(absorbed)}，气血 -${fmtNum(loss)}`;
+  else if (absorbed > 0) detail = `护甲抵消 ${fmtNum(absorbed)}，气血无损`;
+  else detail = `造成 ${fmtNum(loss)} 伤害`;
+  const seg = multi ? `（第 ${multi.hit}/${multi.hits} 段）` : '';
+  pushLog(`${state.enemyDef.name}${act.name} ${fmtNum(raw)}${seg}：${detail}。`);
+}
+
+async function finishBattle(kind){
+  const battle = state;
+  const win = kind === 'victory';
+  const def = state.enemyDef;
+  stopChainAnim();
+  state.chain = [];
+  if (win){
+    state.phase = 'victory';
+    state.enemy.hp = 0;
+    state.enemy.armor = 0;
+    state.enemy.burn = 0;
+    state.coins += CFG.rules.rewardCoins;
+    state.threads += CFG.rules.rewardThreads;
+    // 气血跨场保留：胜利后回复 healAfterBattle，受上限截断
+    const before = state.player.hp;
+    state.player.hp = Math.min(state.player.maxHp, before + CFG.rules.healAfterBattle);
+    state.lastHeal = state.player.hp - before;
+    // 整局统计（胜场累计，用于通关结算）
+    state.runStats.turns += state.stats.turns;
+    state.runStats.damageDealt += state.stats.damageDealt;
+    state.runStats.damageTaken += state.stats.damageTaken;
+    pushLog(`${def.name}倒下了。得 ${CFG.rules.rewardThreads} 针线、${CFG.rules.rewardCoins} 铜钱${state.lastHeal > 0 ? `，回复 ${state.lastHeal} 气血` : ''}。`);
+    // 第二场胜利后：串联上限提升
+    state.chainUpgraded = false;
+    if (state.stageIndex + 1 === CFG.stages.chainUpgradeAfterStage && state.maxChain < CFG.mechanics.maxChainAfterStage2){
+      state.maxChain = CFG.mechanics.maxChainAfterStage2;
+      state.chainUpgraded = true;
+      pushLog(`红线更顺手：串联上限升为 ${state.maxChain} 件。`);
+    }
+    SFX.win();
+    SFX.coin();
+  } else {
+    state.phase = 'defeat';
+    state.player.hp = 0;
+    state.player.armor = 0;
+    pushLog(`气血耗尽，败于${def.name}。从第一场重来。`);
+  }
+  state.selectedUid = null;
+  state.hoverUid = null;
+  refreshBoard();
+  await wait(CFG.timing.rewardPause);
+  if (state !== battle) return;
+  showResult(kind);
+}
+
+function showResult(kind){
+  closeGuide(true);
+  const win = kind === 'victory';
+  const def = state.enemyDef;
+  const cleared = win && isLastStage();
+  els.resultPanel.classList.toggle('is-lose', !win);
+  els.resultStamp.textContent = win ? '胜' : '败';
+  els.resultStamp.classList.toggle('is-lose', !win);
+  els.resultTitle.textContent = win ? (cleared ? '通关' : '得胜') : '败北';
+  els.resultKicker.textContent = `${stageLabel()} · ${def.name}`;
+  els.resultLine.textContent = win
+    ? (cleared ? '全程得胜，红线收针。' : '战后所得已入账。再选一份奖励，带入下一场。')
+    : `止步${stageLabel()}，囊破线断，从第一场重来。`;
+
+  if (win){
+    els.resultRewards.hidden = false;
+    const tags = [];
+    tags.push(state.lastHeal > 0 ? `气血 +${state.lastHeal}` : '气血已满');
+    if (activeRoute()?.floor) tags.push(activeRoute().floor === 1 ? '保底精良或更高' : '保底珍奇');
+    if (state.chainUpgraded) tags.push(`串联上限 ${state.maxChain}`);
+    tags.push(`针线 +${CFG.rules.rewardThreads}`, `铜钱 +${CFG.rules.rewardCoins}`);
+    els.resultRewards.innerHTML = tags.map((t, i) =>
+      `<span class="tag result-tag" style="animation-delay:${i * 80}ms">${esc(t)}</span>`
+    ).join('');
+  } else {
+    els.resultRewards.hidden = true;
+    els.resultRewards.innerHTML = '';
+  }
+
+  // 通关看整局累计；场间胜利 / 败北看本场
+  const s = cleared ? state.runStats : state.stats;
+  const rows = [
+    [cleared ? '总回合' : '回合', String(s.turns)],
+    [cleared ? '总伤害' : '造成伤害', fmtNum(s.damageDealt)],
+    ['余气血', `${state.player.hp}/${state.player.maxHp}`],
+    [cleared ? '总承伤' : '承受伤害', fmtNum(s.damageTaken)]
+  ];
+  els.resultStats.innerHTML = rows.map(row =>
+    `<div><dt>${esc(row[0])}</dt><dd>${esc(row[1])}</dd></div>`
+  ).join('');
+
+  els.againBtn.textContent = !win ? '从第一场重来' : (cleared ? '再开一局' : '选取奖励');
+
+  els.resultOverlay.hidden = false;
+  els.againBtn.focus({ preventScroll: true });
+  syncOverlayLock();
+}
+
+// 我方红线：按串联顺序依次触发，然后轮到敌人
+async function castChain(chainUids){
+  if (state.phase !== 'player') return;
+  if (drag) cancelDrag();
+  const chain = chainUids.slice();
+  const names = chain.map(uid => {
+    const it = itemByUid(uid);
+    return it ? CFG.items[it.type].name : '物品';
+  });
+
+  state.phase = 'resolving';
+  state.selectedUid = null;
+  state.hoverUid = null;
+  state.chain = chain;
+  state.stats.turns += 1;
+  refreshBoard();
+  animateChain(chain);
+  pushLog(`红线牵起：${names.join(' → ')}。`);
+  await wait(CFG.timing.stitch);
+  if (state.phase !== 'resolving') return;
+
+  let healed = 0, herbBonus = 0, retain = 0;
+  let boost = 0;          // 银蝶带给下一件物品的效果加成
+  let flameForNext = 0;   // 火石为紧接的猎刀备好的灼烧层数
+
+  for (let i = 0; i < chain.length; i++){
+    if (state.phase !== 'resolving') return;
+    const item = itemByUid(chain[i]);
+    if (!item) continue;
+    const next = i + 1 < chain.length ? itemByUid(chain[i + 1]) : null;
+    const base = CFG.items[item.type];
+    markTriggering(item.uid);
+
+    // 银蝶：使下一件串到的物品效果 +N（连续银蝶则累加）
+    if (item.type === 'butterfly'){
+      if (next){
+        const gain = CFG.mechanics.butterflyEffectBonus + boost;
+        boost = gain;
+        pushLog(`银蝶振翅：下一件「${CFG.items[next.type].name}」效果 +${fmtNum(gain)}。`);
+      } else {
+        boost = 0;
+        pushLog('银蝶振翅，但后面没有串到物品，加成落空。');
+      }
+      renderHud();
+      await wait(CFG.timing.triggerStep);
+      continue;
+    }
+
+    // 火石：只为紧接在它后面的猎刀备火
+    if (item.type === 'firestone'){
+      if (next && next.type === 'blade'){
+        flameForNext = CFG.mechanics.firestoneBurnToNextBlade + boost;
+        pushLog(`火石：为紧接的猎刀备火，灼烧 +${fmtNum(flameForNext)} 层${boost > 0 ? `（含银蝶 +${fmtNum(boost)}）` : ''}。`);
+      } else {
+        flameForNext = 0;
+        pushLog(next
+          ? `火石：后面紧接的是「${CFG.items[next.type].name}」而不是猎刀，火引未燃。`
+          : '火石：后面没有紧接猎刀，火引未燃。');
+      }
+      boost = 0;
+      renderHud();
+      await wait(CFG.timing.triggerStep);
+      continue;
+    }
+
+    const flame = flameForNext;
+    flameForNext = 0;
+
+    // 葫芦和药草包：每场限用次数，用尽后只提示不回复
+    if (medicine(item.type) && item.usesLeft <= 0){
+      herbBonus = 0;
+      boost = 0;
+      pushLog(base.name + '本场次数已用尽，未能回复。');
+      renderHud();
+      await wait(CFG.timing.triggerStep * 0.7);
+      continue;
+    }
+
+    const fx = state.boardInfo.byUid.get(item.uid).effects;
+    const parts = [];
+    let burnAdded = false;
+
+    const prev = i ? itemByUid(chain[i-1]) : null;
+    let dmg = fx.damage ? fx.damage + boost : 0;
+    let armorGain = fx.armor ? fx.armor + boost : 0;
+    switch(item.type){
+      case 'shears':
+        if (prev && CFG.items[prev.type].baseDamage) dmg += base.combo;
+        break;
+      case 'awl': {
+        const lost = Math.min(state.enemy.armor, base.pierce);
+        state.enemy.armor -= lost;
+        if (lost) parts.push(`破甲 ${lost}`);
+        break;
+      }
+      case 'stove': armorGain += Math.min(base.cap, Math.floor(state.enemy.burn/base.step)); break;
+      case 'shuttle': dmg += Math.min(base.cap, state.player.armor); break;
+      case 'clasp': retain = Math.max(retain, base.retain); break;
+      case 'knot': dmg += Math.min(base.cap, healed); break;
+      case 'silk':
+        if (prev && next && Math.abs(prev.pos-item.pos) !== Math.abs(next.pos-item.pos)){
+          armorGain += base.corner;
+          parts.push('转角');
+        }
+        break;
+      case 'dart':
+        if (!next && isLoop(chain)){ dmg += base.loop; parts.push('回纹闭合'); }
+        break;
+    }
+    if (dmg > 0){
+      const res = dealDamageToEnemy(dmg, {});
+      let note = '';
+      if (res.absorbed > 0 && res.hpLoss > 0) note = `（护甲抵消 ${fmtNum(res.absorbed)}）`;
+      else if (res.absorbed > 0) note = `（${fmtNum(res.absorbed)} 点全部被护甲抵消）`;
+      parts.push(`造成 ${fmtNum(dmg)} 伤害${note}`);
+    }
+
+    if (item.type === 'needle' && state.enemy.burn && state.enemy.hp > 0){
+      const used = Math.min(base.cap, state.enemy.burn);
+      state.enemy.burn -= used;
+      const blast = dealDamageToEnemy(used * base.per, {ignoreArmor:true});
+      parts.push(`引爆 ${used} 层，穿甲 ${blast.hpLoss}`);
+    }
+    if (armorGain > 0){
+      state.player.armor += armorGain;
+      parts.push(`获得 ${fmtNum(armorGain)} 护甲`);
+      spawnFloatAt(els.playerFloatLayer, `护甲 +${fmtNum(armorGain)}`, 'is-buff', 286, 50);
+    }
+
+    // 回复物品（银蝶 +2）
+    if (medicine(item.type)){
+      const heal = fx.heal + boost + herbBonus;
+      herbBonus = item.type === 'herb' && next?.type === 'gourd' ? base.extra : 0;
+      item.usesLeft -= 1;
+      updateItemLabel(item, state.boardInfo);
+      updateInspect();
+      const before = state.player.hp;
+      const after = Math.min(state.player.maxHp, before + heal);
+      const actual = after - before;
+      healed += actual;
+      state.player.hp = after;
+      if (actual > 0){
+        parts.push(`回复 ${fmtNum(actual)} 气血`);
+        spawnFloatAt(els.playerFloatLayer, `+${fmtNum(actual)}`, 'is-heal', 326, 46);
+      } else {
+        parts.push('气血已满，未能回复');
+      }
+      parts.push(`这只余 ${item.usesLeft}/${medicine(item.type).usesPerBattle} 次`);
+    }
+
+    // 武器附加自身灼烧词条，猎刀另计火石
+    const burnTotal = fx.burn + flame;
+    if (burnTotal > 0){
+      state.enemy.burn += burnTotal;
+      parts.push(`附加 ${fmtNum(burnTotal)} 层灼烧${flame > 0 ? '（火石引燃）' : ''}`);
+      burnAdded = true;
+    }
+
+    if (parts.length === 0) parts.push('静候时机');
+    pushLog(`${base.name}：${parts.join('，')}。`);
+    boost = 0;
+    renderHud();
+    if (burnAdded) bumpBurnBadge();
+    await wait(CFG.timing.triggerStep);
+    if (state.enemy.hp <= 0){ await finishBattle('victory'); return; }
+  }
+
+  await enemyPhase(retain, chain.length);
+}
+
+async function enemyPhase(retain, length){
+  if (state.phase !== 'resolving') return;
+  state.phase = 'enemy';
+  state.listening = length;
+  state.chain = [];
+  const def = state.enemyDef;
+  refreshBoard();
+
+  // 敌人护甲保留到它下次行动前：轮到它行动时先散去
+  if (state.enemy.armor > 0){
+    const had = state.enemy.armor;
+    state.enemy.armor = 0;
+    pushLog(`${def.name}的护甲散去（${had}）。`);
+    renderHud();
+  }
+  await wait(CFG.timing.enemyWindup);
+  if (state.phase !== 'enemy') return;
+
+  let act = getEnemyAction(state.turn);
+  if (act.kind === 'listen') act = attack('听线',listenDamage(act,length));
+  const kind = act.kind || 'charge';
+  if (kind === 'attack'){
+    // 多段攻击（连扑 4×2 / 乱舞 3×3）：每一段分别扣护甲与气血；中途我方气血归零立即败北
+    const hits = hitCount(act);
+    for (let h = 0; h < hits; h++){
+      if (state.phase !== 'enemy') return;
+      enemyAttackOnce(act, hits > 1 ? { hit: h + 1, hits } : null);
+      renderHud();
+      await wait(hits > 1 && h < hits - 1 ? CFG.timing.multiHitGap : CFG.timing.enemyRecover);
+      if (state.player.hp <= 0){ await finishBattle('defeat'); return; }
+    }
+  } else if (kind === 'guard'){
+    state.enemy.armor += act.armor;
+    pulseEnemy('is-guarding', 540);
+    pushLog(`${def.name}${act.name}：获得 ${fmtNum(act.armor)} 护甲。`);
+    spawnFloatAt(els.enemyFloatLayer, `护甲 +${fmtNum(act.armor)}`, 'is-buff', 86, 26);
+    renderHud();
+    await wait(CFG.timing.enemyRecover);
+  } else if (kind === 'drink'){
+    const e = state.enemy;
+    const heal = Math.min(e.maxHp-e.hp, e.burn ? act.scorched : act.heal);
+    if (heal > 0) e.drinks++;
+    e.hp += heal;
+    pushLog(`露珠螺饮露，回复 ${heal} 气血（${e.drinks}/${act.limit}）。`);
+    spawnFloatAt(els.enemyFloatLayer,`+${heal}`,'is-heal',60,42);
+    renderHud();
+    await wait(CFG.timing.enemyRecover);
+  } else if (kind === 'cleanse'){
+    // 抖粉：清除自身全部灼烧（本回合不再结算灼烧）
+    const had = state.enemy.burn;
+    state.enemy.burn = 0;
+    pulseEnemy('is-charging', 540);
+    pushLog(had > 0
+      ? `${def.name}${act.name}：抖落鳞粉，清除自身 ${fmtNum(had)} 层灼烧。`
+      : `${def.name}${act.name}：抖落鳞粉，身上并无灼烧。`);
+    renderHud();
+    await wait(CFG.timing.enemyRecover);
+  } else {
+    pulseEnemy('is-charging', 540);
+    pushLog(`${def.name}${act.name}：不攻击。`);
+    renderHud();
+    await wait(CFG.timing.enemyRecover);
+  }
+  if (state.phase !== 'enemy') return;
+
+  // 结算灼烧：无视护甲，直接伤气血；随后层数衰减
+  if (state.enemy.burn > 0){
+    const before = state.enemy.burn;
+    const dmg = Math.min(state.enemy.hp, before);
+    state.enemy.hp -= dmg;
+    state.stats.damageDealt += dmg;
+    const after = Math.max(0, before - CFG.rules.burnDecayPerTurn);
+    state.enemy.burn = after;
+    if (dmg > 0){
+      spawnFloatAt(els.enemyFloatLayer, `灼 -${fmtNum(dmg)}`, 'is-dmg', nextEnemyFloatX(), 40);
+      shakeEnemy();
+      SFX.hit();
+      pushLog(`灼烧（无视护甲）：受到 ${fmtNum(dmg)} 伤害，层数 ${before}→${after}。`);
+    } else {
+      pushLog(`灼烧：层数 ${before}→${after}。`);
+    }
+    renderHud();
+    await wait(CFG.timing.triggerStep);
+    if (state.enemy.hp <= 0){ await finishBattle('victory'); return; }
+  }
+
+  const left = state.player.armor;
+  const protectedArmor = Math.min(retain, left);
+  state.player.armor = protectedArmor + Math.ceil((left-protectedArmor)/2);
+  if (left) pushLog(`${protectedArmor ? '铜扣护住 '+protectedArmor+' 点，余量减半' : '剩甲减半，向上取整'} · 护甲 ${left} → ${state.player.armor}。`);
+  state.turn += 1;
+  state.listening = 0;
+  if (def.second && state.enemy.phaseStart === 1 && state.enemy.hp*2 <= state.enemy.maxHp){
+    state.enemy.phaseStart = state.turn;
+    def.cycle = def.second;
+    applyStageUI();
+    pushLog(`${def.name}进入第二阶段！下一步：${def.cycle[0].name}。`);
+  }
+  state.phase = 'player';
+  state.selectedUid = null;
+  state.hoverUid = null;
+  refreshBoard();
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   图鉴 / 结算弹层与焦点
+   ═══════════════════════════════════════════════════════════════ */
+function openGuide(){
+  if (els.game.inert || drag || threadDrag) return;
+  lastFocusedBeforeGuide = document.activeElement;
+  els.guideOverlay.hidden = false;
+  els.guideBody.scrollTop = 0;
+  els.guideClose.focus({ preventScroll: true });
+  syncOverlayLock();
+}
+function closeGuide(silent){
+  if (els.guideOverlay.hidden) return;
+  els.guideOverlay.hidden = true;
+  syncOverlayLock();
+  const back = lastFocusedBeforeGuide;
+  lastFocusedBeforeGuide = null;
+  if (!silent){
+    const target = (back && document.contains(back)) ? back : els.guideBtn;
+    target.focus({ preventScroll: true });
+  }
+}
+function focusableIn(container){
+  return Array.from(container.querySelectorAll('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'))
+    .filter(el => el.offsetParent !== null);
+}
+function trapTab(e, container){
+  const list = focusableIn(container);
+  if (!list.length) return;
+  const first = list[0], last = list[list.length - 1];
+  const active = document.activeElement;
+  if (e.shiftKey){
+    if (active === first || !container.contains(active)){
+      e.preventDefault();
+      last.focus({ preventScroll: true });
+    }
+  } else {
+    if (active === last || !container.contains(active)){
+      e.preventDefault();
+      first.focus({ preventScroll: true });
+    }
+  }
+}
+function onKeyDown(e){
+  if (!els.craftOverlay.hidden){
+    if (e.key === 'Escape'){ e.preventDefault(); cancelCraft(); }
+    if (e.key === 'Tab') trapTab(e, els.craftPanel);
+    return;
+  }
+  if (!els.guideOverlay.hidden){
+    if (e.key === 'Escape'){ e.preventDefault(); closeGuide(); return; }
+    if (e.key === 'Tab'){ trapTab(e, els.guidePanel); return; }
+  }
+  if (!els.resultOverlay.hidden){
+    if (e.key === 'Tab'){ trapTab(e, els.resultPanel); return; }
+    return;
+  }
+  if (e.key === 'Escape'){
+    if (drag){ cancelDrag(); return; }
+    if (threadDrag){ cancelThreadDrag(false); return; }
+    if (state && state.selectedUid && (state.phase === 'prep' || state.phase === 'player')){
+      state.selectedUid = null;
+      renderBoard(state.boardInfo); renderChrome(); updateInspect();
+    }
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   事件绑定
+   ═══════════════════════════════════════════════════════════════ */
+function onBagPointerDown(e){
+  if (els.game.inert) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (drag || threadDrag) return;
+  // 新手势开始：上一次拖拽随后的 click 已派发完毕，不再拦截本次点按
+  suppressClickUntil = 0;
+  const cell = e.target && e.target.closest ? e.target.closest('.cell') : null;
+  if (!cell || !els.bagEl.contains(cell)) return;
+  const idx = Number(cell.dataset.idx);
+  const item = itemAtPos(idx);
+  if (!item) return;
+
+  if (state.phase === 'prep'){
+    const rect = cell.getBoundingClientRect();
+    drag = {
+      uid: item.uid, pointerId: e.pointerId,
+      startX: e.clientX, startY: e.clientY,
+      active: false, cell, sourceIndex: idx, ghost: null, targetIdx: null,
+      size: rect.width
+    };
+  } else if (state.phase === 'player'){
+    threadDrag = {
+      pointerId: e.pointerId, chain: [item.uid],
+      startX: e.clientX, startY: e.clientY,
+      pointerX: e.clientX, pointerY: e.clientY,
+      active: false, cell
+    };
+  }
+}
+
+function onWindowPointerMove(e){
+  if (drag && e.pointerId === drag.pointerId){
+    const dx = e.clientX - drag.startX, dy = e.clientY - drag.startY;
+    if (!drag.active){
+      if (Math.hypot(dx, dy) < 7) return;
+      drag.active = true;
+      suppressClickUntil = performance.now() + 300;
+      startDragVisual();
+      try { drag.cell.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+    if (e.cancelable) e.preventDefault();
+    moveGhostTo(e.clientX, e.clientY);
+    updateDragTarget(e.clientX, e.clientY);
+    return;
+  }
+  if (threadDrag && e.pointerId === threadDrag.pointerId){
+    const td = threadDrag;
+    const dx = e.clientX - td.startX, dy = e.clientY - td.startY;
+    td.pointerX = e.clientX;
+    td.pointerY = e.clientY;
+    if (!td.active){
+      if (Math.hypot(dx, dy) < 7) return;
+      threadDragActivate(e);
+    }
+    if (e.cancelable) e.preventDefault();
+    threadDragMovePointer(e);
+  }
+}
+
+function onWindowPointerUp(e){
+  if (drag && e.pointerId === drag.pointerId){
+    const d = drag;
+    drag = null;
+    const wasActive = d.active;
+    const targetIdx = d.targetIdx;
+    const uid = d.uid;
+    cleanupDrag(d);
+    if (!wasActive) return;   // 没拖动：交给 click 处理点选
+    if (e.cancelable) e.preventDefault();
+    suppressClickUntil = performance.now() + 250;
+    if (targetIdx != null){
+      state.selectedUid = uid;
+      attemptMove(uid, targetIdx);
+    }
+    return;
+  }
+  if (threadDrag && e.pointerId === threadDrag.pointerId){
+    const td = threadDrag;
+    if (!td.active){
+      threadDrag = null;
+      return;                 // 没拖动：交给 click 选中细看
+    }
+    if (e.cancelable) e.preventDefault();
+    threadDragMovePointer(e);
+    threadDrag = null;
+    suppressClickUntil = performance.now() + 250;
+    castChain(td.chain.slice());
+  }
+}
+
+function onWindowPointerCancel(e){
+  if (drag && e.pointerId === drag.pointerId) cancelDrag();
+  if (threadDrag && e.pointerId === threadDrag.pointerId) cancelThreadDrag(false);
+}
+
+function bindEvents(){
+  $('difficulty').addEventListener('change', e => {
+    if (!canMoveNow() || state.stageIndex !== 0) return;
+    CFG.easy = e.target.value === 'easy';
+    state.enemyDef = buildEnemyDef(0);
+    state.enemy = createEnemy(state.enemyDef);
+    applyStageUI();
+    buildGuide();
+    refreshBoard();
+    pushLog(CFG.easy ? '轻松 · 所有敌人气血降低 15%，攻击不变。' : '标准 · 恢复原有敌人气血。');
+  });
+  $('mode').addEventListener('change', e => {
+    if (!canMoveNow() || state.stageIndex !== 0) return;
+    CFG.stages.total = Number(e.target.value);
+    planRun();
+    state.enemyDef = buildEnemyDef(0);
+    state.enemy = createEnemy(state.enemyDef);
+    applyStageUI();
+    buildGuide();
+    refreshBoard();
+    state.log = [`已切换到${e.target.selectedOptions[0].text}，保留当前布阵。`,cycleNames()];
+    renderLog();
+  });
+  els.fightBtn.addEventListener('click', () => {
+    if (state.phase === 'prep') startBattle();
+  });
+  els.sewBtn.addEventListener('click', openPouch);
+  els.craftClose.addEventListener('click', cancelCraft);
+  els.craftOverlay.addEventListener('click', e => { if (e.target === els.craftOverlay) cancelCraft(); });
+  els.craftBody.addEventListener('click', onCraftClick);
+  $('mapBtn').addEventListener('click', () => {
+    if (drag || threadDrag || els.game.inert || $('mapBtn').disabled) return;
+    craft = { mode:'map' };
+    drawAtlas();
+  });
+  els.guideBtn.addEventListener('click', openGuide);
+  els.guideClose.addEventListener('click', () => closeGuide(false));
+  els.guideOverlay.addEventListener('click', e => { if (e.target === els.guideOverlay) closeGuide(false); });
+  els.againBtn.addEventListener('click', () => {
+    if (els.resultOverlay.hidden) return;
+    if (state.phase === 'victory' && !isLastStage()) beginRewards();
+    else if (state.phase === 'victory' || state.phase === 'defeat') resetGame(true);
+  });
+
+  // 背包：战前点选换位；战斗中单击细看，拖动红线出手
+  els.bagEl.addEventListener('click', e => {
+    if (performance.now() < suppressClickUntil) return;
+    const cell = e.target && e.target.closest ? e.target.closest('.cell') : null;
+    if (!cell || !els.bagEl.contains(cell)) return;
+    handleCellClick(Number(cell.dataset.idx));
+  });
+  els.bagEl.addEventListener('pointerdown', onBagPointerDown);
+  window.addEventListener('pointermove', onWindowPointerMove, { passive: false });
+  window.addEventListener('pointerup', onWindowPointerUp, { passive: false });
+  window.addEventListener('pointercancel', onWindowPointerCancel, { passive: false });
+  window.addEventListener('blur', () => {
+    cancelDrag();
+    cancelThreadDrag(false);
+  });
+  window.addEventListener('resize', () => {
+    cancelDrag();
+    cancelThreadDrag(false);
+    if (state && state.boardInfo) drawChainFrame(state.chain, 1, null);
+  });
+
+  // 悬停 / 聚焦时细看物品
+  els.bagEl.addEventListener('pointerover', e => {
+    if (drag || threadDrag) return;
+    const cell = e.target && e.target.closest ? e.target.closest('.cell') : null;
+    if (!cell) return;
+    const item = itemAtPos(Number(cell.dataset.idx));
+    const uid = item ? item.uid : null;
+    if (uid !== state.hoverUid){ state.hoverUid = uid; updateInspect(); }
+  });
+  els.bagEl.addEventListener('pointerout', e => {
+    if (drag || threadDrag) return;
+    const cell = e.target && e.target.closest ? e.target.closest('.cell') : null;
+    if (!cell) return;
+    const to = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('.cell') : null;
+    if (to === cell) return;
+    if (state.hoverUid != null){ state.hoverUid = null; updateInspect(); }
+  });
+  els.bagEl.addEventListener('focusin', e => {
+    const cell = e.target && e.target.closest ? e.target.closest('.cell') : null;
+    if (!cell || drag || threadDrag) return;
+    const item = itemAtPos(Number(cell.dataset.idx));
+    state.hoverUid = item ? item.uid : null;
+    updateInspect();
+  });
+  els.bagEl.addEventListener('focusout', e => {
+    const to = e.relatedTarget;
+    if (to && els.bagEl.contains(to)) return;
+    if (state.hoverUid != null){ state.hoverUid = null; updateInspect(); }
+  });
+
+  document.addEventListener('keydown', onKeyDown);
+
+  if (reduceQuery.addEventListener){
+    reduceQuery.addEventListener('change', () => {
+      if (prefersReduced() && state && state.boardInfo) drawChainFrame(state.chain, 1, null);
+    });
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   启动
+   ═══════════════════════════════════════════════════════════════ */
+// 固定种子只用于画版，不影响游戏的抽取顺序。
+function mountainPrint(){
+  let seed = 53;
+  const rnd = ()=> (seed=seed*16807%2147483647)/2147483647;
+  const seq = (n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
+  const int = Math.round;
+  const path = (d,c)=>`<path d="${d}" fill="${c}"/>`;
+  const use = (id,x,y,s=1)=>`<use href="#mp-${id}" transform="translate(${int(x)} ${int(y)}) scale(${s.toFixed(2)})"/>`;
+  const ink = '#102b32', paper='#ecdbb6';
+  // 每层山形由手定的山脊线、短刀纹与坡上的疏林组成。
+  function ridge(points,base,color,shade,trees=0){
+    const edge=[], marks=[], wood=[];
+    let jitter=0;
+    for(let i=1;i<points.length;i++){
+      const [x,y]=points[i-1], [u,v]=points[i], n=Math.ceil((u-x)/5);
+      for(let k=0;k<n;k++){
+        const a=int(x+(u-x)*k/n);
+        jitter=jitter*.73+9*rnd()-4.5;
+        const b=int(y+(v-y)*k/n+jitter+2*Math.sin(a*.09));
+        edge.push(a+' '+b);
+        const len=int(Math.min(base-b-2,(12+64*rnd())*(u-x>0&&v>y?1.4:.65)));
+        if(len>6) marks.push(`M${a} ${b}l${-int(len*.55)} ${len}L${a+int(rnd()*5)} ${b+3}Z`);
+        if(trees && rnd()<.44) wood.push(use('fir',a,b+4,trees*(.22+rnd()*.65)));
+      }
+    }
+    edge.push("1440 "+points[points.length-1][1]);
+    return `<g color="${color}">${wood.join('')}${path('M'+edge.join('L')+'V'+base+'H0Z',color)}${path(marks.join(''),shade)}</g>`;
+  }
+  const fir = seq(8,i=>{
+    const h= -100+i*11, w=4+i*2.7;
+    return `M0 ${h}l${-w} ${10+i} 7 -2 -11 7 ${w+4} -6 ${w+3} 5 -8 -7 4 1Z`;
+  });
+  const house = `<g id="mp-house" fill="${ink}"><path d="M-37-8V-55H34V-8H30V-22H-32V-8ZM-49-49Q-36-50-21-69H17Q34-52 50-52L41-44H-44Z"/>
+    <path d="M-39-44L38-45M-33-26H30M-28-67H21M-23-64H17" stroke="#97a797" stroke-width="2"/>
+    ${seq(7,i=>path(`M${i*9-31}-40h6v9h-6Z`,rnd()>.48?'#e69b53':'#647876'))}
+    <path d="M-38-21L-13-10M-14-22L-35-10M8-21L31-11M8-11L31-21" stroke="${ink}" stroke-width="3"/></g>`;
+  function branch(x,y,angle,s){
+    const leaves = seq(14,i=>{
+      const a=i%2?1:-1, k=1-i*.036;
+      return `<g transform="translate(${i*12} ${-i*7}) rotate(${int(a*(45+rnd()*34)-28)}) scale(${k})">
+       <path d="M0 0Q28-25 71-3Q42-5 25 4Q10 10 0 0" fill="#2f5453" stroke="#0c272e" stroke-width="2"/>
+       <path d="M0 0Q26-8 60-4L20-3Z" fill="#799188"/>
+       ${i%3?'':path('M6 0Q14-23 26-22L13-2Z','#c35734')}</g>`;
+    });
+    return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${s})"><path d="M-80 60L192-114 -36 46Z" fill="#071d25"/>${leaves}</g>`;
+  }
+  return `<svg viewBox="0 0 1440 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <g id="mp-fir" fill="currentColor"><path d="M-2 0L0-109 3 0Z${fir}"/></g>
+      <path id="mp-swift" fill="${ink}" d="M-20-4Q-8-5 0 0Q10-11 21-9Q11-6 1 5Q-4-1-20-4"/>
+      ${house}
+      <pattern id="mp-fibre" width="180" height="120" patternUnits="userSpaceOnUse">${seq(250,()=>path(`M${int(rnd()*180)} ${int(rnd()*120)}l${int(1+rnd()*6)} -1 -2 1.5Z`,rnd()<.55?'#fff3d5':'#1e3232'))}</pattern>
+    </defs>
+    <rect width="1440" height="900" fill="${paper}"/>
+    ${seq(38,()=>path(`M${int(rnd()*1440)} ${int(rnd()*300)}l${int(10+rnd()*220)} -4 -39 5Z`,'#e3cfa9'))}
+    <circle cx="1134" cy="191" r="99" fill="#c85134"/>
+    ${seq(19,()=>path(`M${int(1030+rnd()*162)} ${int(208+rnd()*80)}l${int(5+rnd()*190)} -3 -27 5Z`,paper))}
+    ${ridge([[0,240],[70,287],[184,378],[296,318],[367,243],[397,258],[486,168],[614,318],[820,254],[910,175],[976,236],[1017,207],[1097,295],[1184,241],[1210,260],[1323,182],[1440,159]],650,'#b1b6a0','#a0ac98')}
+    ${ridge([[0,315],[73,293],[184,435],[314,379],[408,277],[456,314],[550,265],[843,351],[960,258],[1020,304],[1115,381],[1181,315],[1230,329],[1370,202],[1440,257]],680,'#7f9990','#708e87',.14)}
+    ${path('M0 365Q73 351 158 384L81 374 464 440 83 414 166 433 0 423ZM1440 304L1186 378 1270 370 958 442 1440 380Z','#d6d2b2')}
+    ${ridge([[0,266],[90,349],[138,361],[248,477],[340,451],[469,349],[560,421],[821,495],[956,351],[1038,407],[1139,459],[1220,422],[1326,324],[1440,280]],675,'#466f70','#3b6265',.35)}
+    ${path('M0 502L103 516 265 502 213 516 600 492 910 504 1184 477 1060 499 1440 430V702H0Z','#adc0aa')}
+    ${ridge([[0,370],[76,408],[166,509],[261,534],[405,584],[600,524],[910,489],[1111,562],[1246,504],[1336,499],[1440,403]],647,'#254950','#1c3e46',.59)}
+    ${path('M0 623Q360 562 546 606L1038 611 1440 539V900H0Z','#72918a')}
+    ${seq(210,()=>path(`M${int(rnd()*1440)} ${int(604+rnd()*227)}l${int(5+rnd()*120)} -2 -14 4Z`,rnd()>.5?'#94a797':'#547977'))}
+    <g color="${ink}">${seq(23,i=>use('fir',1070+i*19,563+Math.sin(i)*19,.36+rnd()*.95))}</g>
+    ${use('house',1207,545,.85)}${use('house',1266,554,1.2)}${use('house',1155,569,.73)}${use('house',1327,550,.84)}
+    ${use('house',1241,484,.87)}${use('house',1241,459,.65)}${use('house',1241,441,.42)}
+    <path d="M1241 414v-32" stroke="${ink}" stroke-width="3"/>
+    ${path('M1440 497L1150 555 1048 586 1286 577 1206 600 1440 583ZM0 511L200 564 338 588 117 597 254 631 0 617Z',ink)}
+    <g transform="translate(368 668)">${path('M-68-8Q0 0 65-9L52 2H-53ZM-28-6Q-25-32 2-28Q21-28 23-5Z',ink)}<path d="M35-4L38-31 40-6M24-31L51-35M35-34L37-41M25-21L64 8" fill="none" stroke="${ink}" stroke-width="4"/><path d="M-53 10H32M-28 15H47" stroke="${paper}"/></g>
+    ${use('swift',333,219,.73)}${use('swift',371,201,.48)}${use('swift',402,213,.35)}${use('swift',1046,150,.73)}${use('swift',1005,134,.42)}
+    <g color="${ink}">${seq(18,i=>use('fir',i*12,660+i*7,3.45-i*.15+rnd()*.6))}${seq(12,i=>use('fir',1440-i*12,731+i*4,3.3-i*.22+rnd()))}</g>
+    ${ridge([[0,569],[125,692],[289,762],[450,831],[740,852],[905,866],[1018,792],[1191,762],[1295,671],[1440,570]],930,ink,'#0c232c',.3)}
+    ${seq(8,i=>branch(50+i*64,903, -57+i*8,1.15-i*.05))}
+    ${seq(8,i=>branch(1440-i*66,900, -123-i*6,1.5-i*.08))}
+    <rect width="1440" height="900" fill="url(#mp-fibre)" opacity=".14"/>
+  </svg>`;
+}
+function boot(){
+  const wide = matchMedia('(min-width:421px)');
+  const paint = ()=>{ if (wide.matches && !$('landscape').firstChild) $('landscape').innerHTML = mountainPrint(); };
+  paint();
+  wide.addEventListener('change',paint);
+  bindEvents();
+  resetGame(false);
+}
+
+// 方便在控制台查看 / 调试：window.StitchBag.CFG 是同一份配置对象
+window.StitchBag = {
+  CFG,
+  getState: () => state,
+  reset: () => resetGame(false)
+};
+
+boot();
+
+})();
+</script>
+</body>
+</html>
