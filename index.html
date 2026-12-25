@@ -1,11 +1,48 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缝囊 · 六场冒险</title>
-<meta http-equiv="refresh" content="0; url=stitch-bag.html">
-<style>body{background:#10272e;color:#f6e7c8;font-family:serif;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0}a{color:#ff603b}</style>
-</head>
-<body><p>正在进入 <a href="stitch-bag.html">缝囊 · 六场冒险</a>…</p></body>
+<title>缝囊 V2 · 荒山古祠</title>
+<link rel="stylesheet" href="src/stage.css">
+<svg width="0" height="0" style="position:absolute"><filter id="edge"><feTurbulence type="fractalNoise" baseFrequency=".38" numOctaves="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.1" xChannelSelector="R" yChannelSelector="G"/></filter></svg><main id="stage">
+ <div class="scene"><img src="assets/temple.png" alt="深山祭庙"><canvas id="air"></canvas></div>
+ <div class="monster"><canvas id="beast" aria-label="鹿面山君"></canvas></div><canvas id="foreground"></canvas>
+ <section class="enemy hud"><strong>鹿面山君</strong><div class="row"><div class="bar"><i id="life"></i><span id="hp">56/68</span></div><b class="intent">踏祟 12</b></div><div id="burn"></div></section>
+ <div id="hit"></div>
+ <section class="player hud"><img src="assets/traveler.png" alt=""><div><span id="blood">气血 32/40</span>　<span class="gold">♢ 3</span><div class="bar"><i></i></div><small>整装待发</small></div></section>
+ <div class="pouch"><img class="fabric" src="assets/bag.png" alt="旧布囊"><div id="grid"></div></div><canvas id="thread" width="1920" height="1080"></canvas>
+ <header class="hud">
+  <h1><img src="assets/title.png" alt="缝囊"></h1>
+  <div class="journey"><span id="encounter"></span><span class="rule"></span><span id="round"></span></div>
+  <div class="row supplies"><button id="book">战报</button><span class="rule"></span><button id="full">全屏</button><span class="rule"></span></div>
+ </header>
+ <button id="settings" class="hud" aria-label="战斗手册" title="战斗手册 (L)" aria-controls="options">
+  <svg viewBox="0 0 64 64" aria-hidden="true">
+   <defs>
+    <linearGradient id="bronze" x2=".4" y2="1"><stop stop-color="#fff0bc"/><stop offset=".55" stop-color="#c59754"/><stop offset="1" stop-color="#e4ba79"/></linearGradient>
+    <path id="teeth" fill-rule="evenodd" d="M27 3L37 4 38 10 44 13 49 9 56 16 52 22 55 27 61 28 60 38 54 39 51 44 55 49 48 56 42 52 37 55 36 61 26 60 25 54 20 51 14 55 8 48 12 42 10 37 3 36 4 26 10 25 13 20 9 14 16 8 22 12 26 10Z M24 24L40 25 39 40 23 39Z"/>
+   </defs>
+   <use href="#teeth" fill="url(#bronze)" stroke="#362415" stroke-width="1.6"/>
+   <circle cx="32" cy="32" r="17.7" fill="none" stroke="#604323" stroke-width="2.3"/>
+   <path d="M14 33A18 18 0 0 1 46 20M50 35Q48 46 37 49M21 21L43 22 42 43 20 42Z" stroke="#fce4a8" fill="none" stroke-width="1.4"/>
+   <path d="M29 7L28 12M54 31L60 32M14 17L18 20M28 55L28 58M48 46L51 49M17 35L22 34M34 43L33 48" stroke="#654628" stroke-width="1.7"/>
+  </svg>
+ </button>
+ <footer class="hud"><span><svg viewBox="0 0 32 32"><path d="M2 31L23 4Q29 -2 31 3Q33 6 28 10Z M24 8L28 4" fill="none" stroke="currentColor" stroke-width="2"/></svg><b id="count"></b></span><span><svg viewBox="0 0 32 32"><path fill="currentColor" d="M30 1L28 10L13 23L9 19L22 4Z M6 15L17 26L15 28L10 24L4 31L1 28L8 21L4 17Z"/></svg><b id="damage"></b></span><span><svg viewBox="0 0 32 32"><path fill="#bf4830" d="M14 31Q0 28 6 12Q7 19 11 18Q9 11 18 1Q16 10 23 15L26 10Q33 26 19 31Q25 23 17 17Q18 22 14 24Q12 23 12 21Q9 26 14 31"/></svg><b id="fire"></b></span><button id="cast"><b>松手出招</b></button></footer>
+ <div id="guide"></div>
+ <div id="info" hidden></div>
+ <section id="result" hidden><div><small>荒山古祠　·　鹿面山君</small><h2></h2><p></p><button id="again">再战一场</button><button id="report">查看战报</button></div></section>
+</main>
+<aside id="options" hidden><button id="close" aria-label="关闭">×</button>
+ <div id="help"><h2>战斗手册</h2>
+ <p>战前可拖动物品，或依次点两格交换。开战后锁定阵型。</p>
+ <p>从一件物品按住划向上下左右的邻居，最多四件。退回上一格可拆线，拖出格子松手取消。也可依次点选，再点「出招」。</p>
+ <p>每回合出手一次。先结算你的物品，再由山君出招。护甲只挡本回合伤害。若你存活，灼烧按层数扣除山君气血，随后减少一层。</p>
+ <p>山君依次使用踏祟、引魂铃。纸签显示下一招。悬停物品可看搭配。</p>
+ <button id="restart">重新布阵</button><button id="speed">动画 ×1</button></div>
+ <div id="history" hidden><h2>山行战报</h2><div id="log"></div></div>
+</aside>
+<script src="data/config.js"></script><script src="src/battle.js"></script>
+<script src="assets/deer-inline.js"></script><script src="src/rig.js"></script><script src="src/attacks.js"></script><script src="src/motion.js"></script><script src="src/silk.js"></script><script src="src/stage.js"></script>
 </html>
+
