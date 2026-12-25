@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),grid=$('#grid'),thread=$('#thread')
-const rules=createBattle(CFG),items={},slots=[]
-let state,layout,phase,selected=null,path=[],drag=null,gesture=null,preview=null,rate=1
+const items={},slots=[]
+let state,layout,phase,selected=null,lines=[],fresh=false,path=[],drag=null,gesture=null,preview=null,rate=1
 const stats=()=>[preview?.damage||0,preview?.added||0]
 const castLabel=label=>{
  $('#cast').dataset.size=Array.from(label).length
@@ -13,69 +13,107 @@ for(let i=0;i<16;i++){
 function place(){
  slots.forEach((cell,i)=>{
   const id=layout[i]
-  delete items[i];cell.replaceChildren()
+  delete items[i];cell.replaceChildren();embroidery(cell,i)
   if(!id)return
-  items[i]=CFG.gear[id]
-  const img=new Image();img.src='assets/items/'+id+'.png';img.alt=items[i].name
-  cell.append(img)
+  items[i]=road.gear[id]
+  cell.append(iconFor(id))
+  if(id==='herb')cell.insertAdjacentHTML('beforeend','<small class="uses herbs"></small>')
   if(id==='gourd')cell.insertAdjacentHTML('beforeend','<small class="uses"></small>')
  })
 }
+const marks={
+ gold:['金','返还 1 点针线'],blood:['血','额外伤害 4'],
+ ward:['护','额外护甲 3'],curse:['咒','先扣 3 气血，前接黄符免扣']
+}
 function intent(){
- const a=rules.move(state)
+ const a=rules.move(state),upcoming=rules.move({...state,turn:state.turn+1})
+ $('#omen').textContent=phase==='prep'?'':({
+  attack:'踏祟伤身 · 下回合引魂铃 '+upcoming.power,bell:'咒物先扣 3 血 · 前接黄符可解',
+  charge:'本回合不攻击 · 下回合冲撞 '+upcoming.power,heavy:'重击将至 · 下回合引魂铃 '+upcoming.power
+ })[a.id]
+ if(road.index!==3)$('#omen').textContent=(state.tangled?'缠线 · 首针 3 点':a.tangle?'下回合首针 3 点':a.id==='bell'?'两道咒 · 前接黄符解咒':'下回合 '+upcoming.name+' '+(upcoming.power||''))
+ $('.intent').classList.toggle('heavy',a.id==='heavy')
  const icon=a.id==='bell'?'M5 21L9 16Q7 5 15 6V2H18V6Q26 6 24 16L28 21ZM5 23H28V26H5ZM13 28H20Q16 34 13 28':'M1 27Q7 9 18 3L5 26ZM9 29Q15 10 26 3L14 27ZM18 29Q23 14 32 7L22 27Z'
  $('.intent').innerHTML='<svg viewBox="0 0 32 32"><path d="'+icon+'"/></svg><span>'+a.name+'</span><em>'+a.power+'</em>'
 }
 function vitals(s,armor=0){
- $('#hp').textContent=s.enemy+'/'+CFG.boss.hp
- $('#life').style.width=(s.enemy/CFG.boss.hp*98)+'%'
+ $('#hp').textContent=s.enemy+'/'+foe.hp
+ $('#life').style.width=(s.enemy/foe.hp*98)+'%'
  $('#blood').textContent='气血 '+s.hp+'/'+CFG.hp
  $('.player i').style.width=s.hp/CFG.hp*98+'%'
  $('.gold').textContent='护甲 '+armor
  $('#burn').textContent=s.burn?'灼烧 '+s.burn+' 层':''
- $('.uses').textContent=s.uses+'/'+CFG.flaskUses
+ if($('.herbs'))$('.herbs').textContent=s.herbs+'/2'
+ if($('.uses:not(.herbs)'))$('.uses:not(.herbs)').textContent=s.uses+'/'+CFG.flaskUses
 }
+const left=()=>rules.balance(state,lines,layout)
 function render(){
- const prep=phase==='prep',busy=phase==='busy',last=path.at(-1)
- if(!busy)preview=path.length?rules.plan(state,layout,path):null
+ const prep=camp()&&phase!=='trial',busy=phase==='busy',last=lines.at(-1)?.at(-1)
+ path=lines.flat()
+ if(!busy)preview=path.length?rules.plan(state,layout,lines):null
+ const remaining=left()
  $('#stage').classList.toggle('prep',prep)
  grid.classList.toggle('drawing',drag!==null&&!prep)
  slots.forEach((el,i)=>{
+  const mark=prep?null:state.marks[i]
+  if(el.dataset.mark!==(mark||'')){
+   el.dataset.mark=mark||''
+   el.dataset.label=mark?marks[mark][0]:''
+  }
   el.classList.toggle('active',i===selected||path.includes(i))
-  el.classList.toggle('next',!!items[i]&&!busy&&path.length>0&&path.length<CFG.maxChain&&!path.includes(i)&&rules.adjacent(i,last))
+  el.classList.toggle('next',!!items[i]&&!busy&&!fresh&&remaining>0&&path.length>0&&!path.includes(i)&&rules.adjacent(i,last))
   el.classList.remove('lit')
  })
- $('#encounter').textContent='荒山古祠'
- $('#round').textContent=prep?'战前布阵':'第 '+state.turn+' 回合'
- $('#cast').disabled=busy||(!prep&&!path.length)
+ showCamp()
+ $('#encounter').textContent='第 '+(road.index+1)+' / 4 场'
+ $('#round').textContent=camp()?({prep:'整囊',loot:'拾遗',study:'习谱',rest:'休整',trial:'试针'})[phase]:'第 '+state.turn+' 回合'
+ $('#cast').disabled=busy||['loot','study','rest'].includes(phase)||(!prep&&!path.length&&phase!=='trial')||drag!==null
  $('#cast').className=$('#cast').disabled?'':'ready'
- $('.player small').textContent=prep?'开战后阵型锁定':busy?'交锋中':'本回合可出手一次'
+ $('#tools').hidden=prep
+ $('#budget').textContent='针线 '+remaining+'/'+rules.budget(state)
+ $('#ticks').replaceChildren(...Array.from({length:rules.budget(state)},(_,i)=>{
+  const dot=document.createElement('i')
+  dot.className=i<remaining?'available':''
+  return dot
+ }))
+ for(const id of ['#undo','#clear','#newLine'])$(id).disabled=!lines.length||busy||drag!==null
+ $('#newLine').disabled||=remaining<rules.startPrice(state,lines.length)
+ $('#newLine').textContent='另起 '+rules.startPrice(state,lines.length)+' 针'
+ $('#newLine').setAttribute('aria-pressed',fresh)
+ $('.player small').textContent=prep?'开战后阵型锁定':busy?'交锋中':'下回合针线 '+(CFG.thread+Math.min(remaining,rules.reserve))+' 点'
  if(prep){
-  $('#count').textContent='每回合最多 '+CFG.maxChain+' 连';$('#damage').textContent='移动';$('#fire').textContent='换位'
+  $('#count').textContent='针线 '+CFG.thread+' 点　·　第二线起针只用 1 点'
   $('#guide').textContent=selected===null?'拖动物品调整位置，或点两格交换。悬停可查看效果。':'点另一格移动或交换，再点原格取消。'
-  castLabel('开战')
+  castLabel(phase==='prep'?'开战':phase==='loot'?'择一物':'择一项')
+  if(phase!=='prep'){
+   $('#count').textContent=phase==='study'?'绣谱三选一　·　本局生效':phase==='loot'?(offers.length===4?'四':'三')+'选一　·　新物品自动入囊':'古祠休整　·　仅可选择一次'
+   $('#guide').textContent='悬停查看布囊中的物品。选择后可重新布阵。'
+  }
  }else{
-  $('#count').textContent=path.length+'/'+CFG.maxChain
+  $('#count').textContent=lines.length+' 条线'
   $('#damage').textContent='伤害 '+stats()[0]
-  $('#fire').textContent='灼烧 '+stats()[1]
-  castLabel(busy?'收线':drag!==null?'松手出招':path.length?'出招':'请连线')
-  $('#guide').textContent=preview?['护甲 +'+preview.armor,'回复 +'+preview.heal,preview.afterPlayer.enemy===0?'可直接击败':preview.next.hp===0?'此招将败':preview.next.enemy===0?'灼烧可击败':'预计承伤 '+preview.taken].join('　·　'):'拖过相邻物品，最多四连。点选也可连线，右键取消。'
+  $('#fire').textContent='灼烧 '+(preview?.afterPlayer.burn??state.burn)
+  castLabel(busy?'收线':drag!==null?'松手留线':path.length?'确认出招':'请连线')
+  const r=preview
+  if(r?.refund)$('#budget').textContent+=' 返'+r.refund
+  $('#guide').textContent=r?[
+   '护甲 '+r.armor,r.pierced?'耗甲 '+r.pierced:'',r.paid?'献血 '+r.paid:'',r.reflected?'反伤 '+r.reflected:'',r.heal?'回复 '+r.heal:'',r.curse?'咒伤 '+r.curse:'',r.purified?'已解咒':'',
+   !r.next.hp?'此招将败':!r.afterPlayer.enemy?'直接击败':!r.next.enemy?'反击后击败':'承伤 '+r.taken,
+   '余血 '+r.next.hp
+  ].filter(Boolean).join(' · '):('每回合最多返 2 针　·　血 +'+marks.blood[1].at(-1)+' 伤　护 +'+marks.ward[1].at(-1)+' 甲')
+  if(phase==='trial'){
+   castLabel('返回整囊')
+   $('.player small').textContent='试针不消耗资源'
+   $('#guide').textContent=r?'耗针 '+(r.spent-r.refund)+'　护甲 '+r.armor+'　回复 '+r.heal+'　返针 '+r.refund+(r.paid?'　献血 '+r.paid+'　余血 '+r.next.hp:''):'从右侧物品起针，可画多条红线。'
+  }
+
  }
 }
 function note(msg){
  const line=document.createElement('p');line.textContent=msg;$('#log').prepend(line)
 }
 function clearLine(){
- drag=gesture=selected=null;path=[];silk.clear();$('#info').hidden=true
-}
-function start(keep){
- closeMenu()
- playScene.cue('',null)
- for(const a of $('#stage').getAnimations({subtree:true}))a.cancel()
- clearLine();phase='prep';state=rules.start()
- if(!keep)layout={...CFG.layout}
- $('#result').hidden=true;$('#log').replaceChildren()
- place();vitals(state);intent();render()
+ drag=gesture=selected=null;lines=[];fresh=false;path=[];silk.clear();$('#info').hidden=true
 }
 function popup(text,player=false){
  const el=$('#hit')
@@ -84,29 +122,29 @@ function popup(text,player=false){
 }
 function finish(){
  const r=preview
- const log='第 '+state.turn+' 回合　'+r.used.map(i=>items[i].name).join(' → ')+'。直伤 '+r.damage+'，护甲 '+r.armor+'，回复 '+r.heal+'。'+(r.afterPlayer.enemy?r.action.name+' 承伤 '+r.taken+'，灼烧伤害 '+r.burnDamage+'。':'山君未能出手。')
- note(log);state=r.next;vitals(state)
+ road.turns++
+ const log='第 '+state.turn+' 回合　'+r.spent+' 点针线　'+r.resolved.map(row=>row.map(i=>items[i].name).join(' → ')).join(' ／ ')+'。直伤 '+r.damage+'，护甲 '+r.armor+'，回复 '+r.heal+'。'+(!r.afterPlayer.hp?'气血耗尽。':r.afterPlayer.enemy?r.action.name+' 承伤 '+r.taken+'，灼烧伤害 '+r.burnDamage+'。':foe.name+'未能出手。')
+ note(log+' 献血 '+r.paid+'，耗甲 '+r.pierced+'，反伤 '+r.reflected+'，存甲 '+r.next.carry+'，耗灼烧 '+r.consumed+'。'+r.triggers.map(id=>'《'+road.books[id].name+'》').join('')+' 返针 '+r.refund+'，存线 '+r.next.bank+'，咒伤 '+r.curse+'，解咒 '+r.purified+'，余血 '+r.next.hp+'。');state=r.next;vitals(state)
  clearLine()
  if(!state.hp||!state.enemy){
-  phase='end';$('#result').hidden=false
-  $('#result h2').textContent=state.hp?'山君伏诛':'红线已断'
-  $('#result p').textContent='历经 '+(state.turn-1)+' 回合　·　'+(state.hp?'余下气血 '+state.hp:'山君剩余气血 '+state.enemy)
+  endBattle()
   return
  }
- phase='turn';intent();render()
+ phase='turn';vitals(state,road.bonus+state.carry);intent();render()
 }
 function respond(){
  const r=preview
- if(!r.afterPlayer.enemy){finish();return}
+ if(!r.afterPlayer.enemy||!r.afterPlayer.hp){finish();return}
  castLabel(r.action.name)
- playScene.cue(r.action.id,done=>{
+ playScene.cue(({heavy:'attack',charge:'guard'})[r.action.id]||r.action.id,done=>{
   if(done){
-   if(r.burnDamage){
-    vitals(r.next);popup('灼 −'+r.burnDamage);castLabel('灼烧')
+   if(r.burnDamage||r.reflected){
+    vitals(r.next);popup((r.reflected?'反伤 ':'灼烧 ')+'−'+(r.burnDamage+r.reflected));castLabel(r.reflected?'反伤':'灼烧')
     playScene.cue('guard',end=>{if(end)finish()})
    }else finish()
    return
   }
+  if(r.action.id==='charge'){popup('蓄势');return}
   vitals({...r.afterPlayer,hp:r.next.hp})
   popup(r.taken?'−'+r.taken:'格挡',true)
   for(const el of document.querySelectorAll('.scene,.player,.monster,#foreground')){
@@ -115,17 +153,18 @@ function respond(){
  })
 }
 function cast(){
+ if(phase==='trial'&&drag===null&&!playScene.paused){prepare();return}
  if(drag!==null||playScene.paused)return
  if(phase==='prep'){
-  clearLine();phase='turn';note('入祠。山君将轮流施放踏祟与引魂铃。');render();return
+  clearLine();phase='turn';state=freshBattle();intent();note('第 '+(road.index+1)+' 场 · '+foe.name);render();return
  }
  if(phase!=='turn'||!preview)return
- phase='busy';$('#info').hidden=true;path=preview.used;render()
+ phase='busy';$('#info').hidden=true;fresh=false;lines=preview.resolved;render()
  silk.start(()=>{
   const r=preview
   vitals(r.afterPlayer,r.armor)
   castLabel(r.damage?'出招':'护身')
-  popup(r.damage?'−'+r.damage:r.heal?'+'+r.heal:'护身',!r.damage)
+  popup(!r.afterPlayer.hp?'气绝':r.damage?'−'+r.damage:r.heal?'+'+r.heal:'护身',!r.damage||!r.afterPlayer.hp)
   playScene.cue(r.damage?'hit':'guard',done=>{if(done)respond()})
  })
 }
@@ -135,61 +174,95 @@ function at(e){
 }
 function hint(i){
  const el=$('#info')
- el.hidden=!items[i]||drag!==null||phase==='busy'||phase==='end'||playScene.paused
- if(!el.hidden)el.textContent=items[i].name+'　·　'+items[i].tip
+ const base=road.bases[i]
+ el.hidden=(!items[i]&&!base)||drag!==null||phase==='busy'||phase==='end'||playScene.paused
+ if(!el.hidden)el.textContent=[
+  items[i]?items[i].name+' · '+items[i].tip:'',
+  base?weave[base].join('纹 · ')+(rules.links(layout,i).base?'（已激活）':'（待布阵）'):'',
+  slots[i].dataset.link,phase==='turn'&&state.marks[i]?marks[state.marks[i]].join('纹 · '):''
+ ].filter(Boolean).join('　')
 }
-function pick(i){
- const j=path.at(-1)
- if(i===j||i===path.at(-2)){
-  silk.mark(path.pop(),'undo')
- }else if(items[i]&&path.length<CFG.maxChain&&!path.includes(i)&&(!path.length||rules.adjacent(i,j))){
-  path.push(i);silk.mark(i,'add')
- }else return
- render()
+function warn(text){$('#guide').textContent=text}
+function take(i,start){
+ if(path.includes(i)){warn('本回合已用过这件物品。');return false}
+ if(left()<(start?rules.startPrice(state,lines.length):1)){
+  warn(left()===2?'缠线使第一次起针需要 3 点。':!left()?'针线已用完，可撤线或确认出招。':'只剩 1 点，可从最后一针续接。')
+  return false
+ }
+ if(start)lines.push([i]);else lines.at(-1).push(i)
+ fresh=false;render();silk.mark(i,'add');return true
+}
+function trim(){
+ const tail=lines.at(-1)
+ silk.mark(tail.pop(),'undo')
+ if(!tail.length)lines.pop()
+ fresh=false;render()
+}
+function clickItem(i){
+ const tail=lines.at(-1)
+ if(!fresh&&tail&&(tail.at(-1)===i||tail.at(-2)===i)){trim();return}
+ take(i,fresh||!tail||!rules.adjacent(i,tail.at(-1)))
 }
 function cancel(){
- if(phase==='busy'||phase==='end')return
+ if(['busy','end','loot','study','rest'].includes(phase))return
  clearLine();render()
 }
+function undo(){
+ if(!['turn','trial'].includes(phase)||drag!==null||playScene.paused)return
+ lines.pop();fresh=false;silk.clear();render()
+}
+$('#undo').onclick=undo
+$('#clear').onclick=cancel
+$('#newLine').onclick=()=>{fresh=!fresh;render();if(fresh)warn('另起一针　·　请选择未用物品。')}
 function move(e){
  const i=at(e)
  if(drag===null){hint(i);return}
  if(e.pointerId!==drag)return
  const g=gesture,r=$('#stage').getBoundingClientRect()
  if(!g.moved&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<6&&i===g.from)return
- if(!g.moved&&phase==='turn'){path=[];pick(g.from)}
+ if(!g.moved&&['turn','trial'].includes(phase)){
+  if(g.from===path.at(-1)&&!fresh)render()
+  else if(!take(g.from,true))g.invalid=true
+ }
  g.moved=true
+ if(g.invalid)return
  if(phase==='prep'){
   selected=g.from
-  const img=slots[g.from].querySelector('img')
+  const img=slots[g.from].querySelector('.piece')
   img.style.transform='translate('+(e.clientX-g.x)+'px,'+(e.clientY-g.y)+'px)'
   slots.forEach((s,k)=>s.classList.toggle('drop',k===i));return
  }
  const dx=e.clientX-g.x,dy=e.clientY-g.y,n=Math.ceil(Math.hypot(dx,dy)/(r.width*.027))
  for(let k=1;k<=n;k++){
   const j=at({clientX:g.x+dx*k/n,clientY:g.y+dy*k/n})
-  if(j!==path.at(-1))pick(j)
+  const tail=lines.at(-1)
+  if(j===tail.at(-2))trim()
+  else if(items[j]&&rules.adjacent(j,tail.at(-1))&&!path.includes(j)&&left())take(j,false)
  }
  g.x=e.clientX;g.y=e.clientY
  silk.pointer([(e.clientX-r.left)*1600/r.width,(e.clientY-r.top)*900/r.height],dx,dy)
- castLabel(i<0?'松开取消':path.length===4?'四连·出招':'松手出招')
+ castLabel(i<0?'松开取消':!left()?'针线用尽':'松手留线')
+}
+function rollback(){
+ const g=gesture
+ stopDrag();lines=g.before;fresh=g.fresh;selected=null;silk.clear();render()
 }
 function stopDrag(){
  if(phase==='prep'){
   slots.forEach(s=>s.classList.remove('drop','moving'))
-  const img=slots[gesture.from].querySelector('img')
+  const img=slots[gesture.from].querySelector('.piece')
   if(img)img.style.transform=''
  }
  drag=null;gesture=null;silk.pointer(null);grid.classList.remove('drawing')
 }
 grid.onpointerdown=e=>{
  const i=at(e)
- if(e.button!==0||drag!==null||playScene.paused||!['prep','turn'].includes(phase))return
+ if(e.button!==0||drag!==null||playScene.paused||!['prep','turn','trial'].includes(phase))return
  if(!items[i]){
   if(phase==='prep'&&selected!==null&&i>=0){layout[i]=layout[selected];delete layout[selected];selected=null;place();vitals(state);render()}
   return
  }
- grid.setPointerCapture(e.pointerId);drag=e.pointerId;gesture={from:i,x:e.clientX,y:e.clientY,moved:false}
+ grid.setPointerCapture(e.pointerId);drag=e.pointerId;gesture={before:lines.map(line=>line.slice()),fresh,from:i,x:e.clientX,y:e.clientY,moved:false}
  if(phase==='prep')slots[i].classList.add('moving')
  $('#info').hidden=true
 }
@@ -199,8 +272,8 @@ grid.onpointerup=e=>{
  if(e.pointerId!==drag)return
  move(e)
  const {from,moved}=gesture,i=at(e)
+ if(i<0||gesture.invalid){const msg=$('#guide').textContent;rollback();if(i>=0)warn(msg);return}
  stopDrag()
- if(i<0){cancel();return}
  if(phase==='prep'){
   if(!moved&&selected===null)selected=from
   else{
@@ -210,16 +283,16 @@ grid.onpointerup=e=>{
    selected=null;place();vitals(state)
   }
   render()
- }else if(!moved)pick(i)
- else cast()
+ }else if(!moved)clickItem(i)
+ else render()
 }
-grid.onpointercancel=grid.onlostpointercapture=e=>{if(e.pointerId===drag){stopDrag();cancel()}}
-grid.oncontextmenu=e=>{e.preventDefault();if(drag!==null)stopDrag();cancel()}
+grid.onpointercancel=grid.onlostpointercapture=e=>{if(e.pointerId===drag)rollback()}
+grid.oncontextmenu=e=>{e.preventDefault();if(drag!==null)rollback();else if(phase==='prep')pocket(at(e));else undo()}
 function closeMenu(){
  $('#options').hidden=true;playScene.pause(false)
 }
 function menu(history){
- if(drag!==null){stopDrag();cancel()}
+ if(drag!==null)rollback()
  if(!$('#options').hidden&&$('#history').hidden===!history){closeMenu();return}
  hint(-1);$('#options').hidden=false;$('#history').hidden=!history;$('#help').hidden=history
  playScene.pause(true)
@@ -227,7 +300,8 @@ function menu(history){
 $('#book').onclick=$('#report').onclick=()=>menu(true)
 $('#settings').onclick=()=>menu(false)
 $('#close').onclick=closeMenu
-$('#again').onclick=$('#restart').onclick=()=>start(true)
+$('#again').onclick=()=>start()
+$('#restart').onclick=()=>{if(confirm('放弃本次夜行，重新从第一场出发？'))start()}
 $('#speed').onclick=()=>{rate=rate===1?2:1;playScene.speed(rate);$('#speed').textContent='动画 ×'+rate}
 $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.body.requestFullscreen()
 $('#cast').onclick=cast
@@ -235,10 +309,11 @@ document.onkeydown=e=>{
  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
  if(e.key==='Escape'){
   if(!$('#options').hidden)closeMenu()
-  else {if(drag!==null)stopDrag();cancel()}
+  else if(drag!==null)rollback();else cancel()
  }
+ if(e.key.toLowerCase()==='z')undo()
  if(e.key.toLowerCase()==='l')menu(false)
  if(e.key.toLowerCase()==='f')$('#full').click()
 }
-start(false)
+
 

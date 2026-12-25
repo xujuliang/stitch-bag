@@ -52,24 +52,24 @@ const silk=(()=>{
  function mark(i,kind){
   events.push({i,kind,t:playScene.time})
   if(kind==='undo')return
-  const icon=slots[i].querySelector('img')
+  const icon=slots[i].querySelector('.piece')
   icon.getAnimations().forEach(a=>a.cancel())
-  const loud=kind==='cast',turn=i===6?-21:i===10?17:0
+  const loud=kind==='cast',turn=layout[i]==='knife'?-21:layout[i]==='bell'?17:0
   icon.animate([{transform:'scale(.94)'},{transform:'translateY(-5%) scale('+(loud?1.13:1.05)+') rotate('+turn+'deg)',filter:'brightness(1.4) drop-shadow(0 0 6px #ffc670)',offset:.38},{transform:'none'}],{duration:loud?360:185,easing:'ease-out'})
  }
  function burst({i,kind,t},now){
   const [x,y]=point(i),big=kind==='cast',p=clamp((now-t)/(big?.56:.27)),undo=kind==='undo'
-  const hue=({4:'#fff2c2',5:'#ff7522',8:'#93edb9',9:'#88ded0',10:'#ffcf64'})[i]||'#ffb26b'
+  const hue=({moth:'#fff2c2',flint:'#ff7522',gourd:'#93edb9',robe:'#88ded0',bell:'#ffcf64'})[layout[i]]||'#ffb26b'
   c.save();c.globalAlpha=(1-p)**1.4
   glow(x,y,big?108:50,hue,big?.66:.36)
   ring(x,y,undo?58*(1-p):10+(big?92:54)*p,hue,big?3:2)
-  if(big&&i===10)ring(x,y,30+93*p,hue,1.8)
+  if(big&&layout[i]==='bell')ring(x,y,30+93*p,hue,1.8)
   for(let k=0;k<(big?21:7);k++){
    const a=k*2.4,r=(big?128:69)*(1-(1-p)**2)*(.54+.45*Math.abs(Math.sin(k*4)))+11
-   const dx=Math.cos(a),dy=Math.sin(a),u=x+r*dx,v=y+r*dy-(i===5?42*p:0)
+   const dx=Math.cos(a),dy=Math.sin(a),u=x+r*dx,v=y+r*dy-(layout[i]==='flint'?42*p:0)
    stroke([[u,v],[u+dx*(big?11:5),v+dy*8]],hue,1+k%3)
   }
-  if(big&&i===6)stroke([[x-92+p*55,y+91-p*55],[x+135*p,y-135*p]],'#fff8d9',6*(1-p))
+  if(big&&layout[i]==='knife')stroke([[x-92+p*55,y+91-p*55],[x+135*p,y-135*p]],'#fff8d9',6*(1-p))
   if(big){
    c.globalAlpha=clamp((1-p)*3)
    c.textAlign='center';c.font='bold 26px KaiTi,serif';c.lineWidth=6;c.strokeStyle='#1b100c'
@@ -103,15 +103,19 @@ const silk=(()=>{
    }
   })
   const tension=run?clamp(age*9):0
+  const heads=lines.map(line=>line[0])
   for(let k=1;k<n;k++){
+   if(heads.includes(path[k]))continue
    const bend=(1-tension)*(6+1.4*Math.sin(3*t+k))+(run?Math.sin(age*36)*5*Math.exp(-age*6):0)
    cord(pts[k-1],pts[k],bend,clamp(progress-k+1))
   }
   pts.forEach(([x,y],k)=>{
    knot(x,y,progress>=k)
    const u=x-54,v=y-54
-   c.fillStyle='#781e12';c.beginPath();c.arc(u,v,14,0,tau);c.fill();ring(u,v,14,'#eaaa64',1.6)
-   c.textAlign='center';c.fillStyle='#fff1cc';c.font='bold 20px KaiTi,serif';c.fillText('一二三四'[k],u,v+6)
+   const first=heads.includes(path[k])
+   if(first)ring(u,v,18,'#ffe39e',1.7)
+   c.fillStyle=first?'#972b13':'#3c2117';c.beginPath();c.arc(u,v,14,0,tau);c.fill();ring(u,v,14,'#eaaa64',1.6)
+   c.textAlign='center';c.fillStyle='#fff1cc';c.font='bold 20px KaiTi,serif';c.fillText('一二三四五六七八九'[k],u,v+6)
   })
   if(needle){
    angle+=.4*Math.atan2(Math.sin(target-angle),Math.cos(target-angle))
@@ -119,7 +123,7 @@ const silk=(()=>{
    const eye=[x-69*Math.cos(a),y-69*Math.sin(a)]
    cord(last,eye,5)
    pin(x,y,a);glow(x,y,15,'#ffe4ab',.72)
-  }else if(!run){
+  }else if(!run&&!fresh){
    const a=path.at(-1)%4===3?2.5:.63
    pin(last[0]+69*Math.cos(a),last[1]+69*Math.sin(a),a)
   }

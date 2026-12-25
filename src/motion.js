@@ -89,7 +89,20 @@ const playScene=(()=>{
    const lift=clamp((atk-.23)*4)*clamp((moves.impact-atk)*9)
    glow(body,490,1062,536,'#050706',.92,.081)
    for(const x of [113,367,509,844])glow(body,x,1062,122,'#060705',x<400?1:1-lift,.19)
-   rig(body,t,atk,hit,bell?d:10)
+   if(road.index===3)rig(body,t,atk,hit,bell?d:10)
+   else if(atlas.naturalWidth){
+    const j=road.index,w=[590,542,663][j],h=w*700/512
+    const rush=Math.exp(-Math.pow((fall+.03)*6,2))
+    body.save()
+    const x=[575,563,550][j],y=[1098,1110,1098][j]
+    if(j)glow(body,x,y-8,w*.58,'#090604',.94,.10)
+    else mist(body,x+42*sin(t*.7),y-62,590,111,.52)
+    body.translate(x+105*rush-36*Math.sin(Math.min(1,hit*2)*Math.PI),y+(j?0:-32+18*sin(t*2)))
+    body.rotate(.11*rush+.016*sin(t*1.7))
+    body.scale(1,1+.009*sin(2.5*t))
+    body.drawImage(atlas,j*512,0,512,703,-w/2,-h,w,h)
+    body.restore()
+   }
    if(bell)moves.toll(d)
    if(hit<.64){
     sparks(body,631,537,hit/.64,true)

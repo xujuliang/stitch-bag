@@ -2,17 +2,17 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缝囊 V2 · 荒山古祠</title>
-<link rel="stylesheet" href="src/stage.css">
+<title>缝囊 V2 0.5 · 荒山夜行</title>
+<link rel="stylesheet" href="src/stage.css"><link rel="stylesheet" href="src/camp.css">
 <svg width="0" height="0" style="position:absolute"><filter id="edge"><feTurbulence type="fractalNoise" baseFrequency=".38" numOctaves="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.1" xChannelSelector="R" yChannelSelector="G"/></filter></svg><main id="stage">
  <div class="scene"><img src="assets/temple.png" alt="深山祭庙"><canvas id="air"></canvas></div>
  <div class="monster"><canvas id="beast" aria-label="鹿面山君"></canvas></div><canvas id="foreground"></canvas>
- <section class="enemy hud"><strong>鹿面山君</strong><div class="row"><div class="bar"><i id="life"></i><span id="hp">56/68</span></div><b class="intent">踏祟 12</b></div><div id="burn"></div></section>
+ <section class="enemy hud"><strong>鹿面山君</strong><div class="row"><div class="bar"><i id="life"></i><span id="hp">115/115</span></div><b class="intent">踏祟 21</b></div><div id="omen"></div><div id="burn"></div></section>
  <div id="hit"></div>
- <section class="player hud"><img src="assets/traveler.png" alt=""><div><span id="blood">气血 32/40</span>　<span class="gold">♢ 3</span><div class="bar"><i></i></div><small>整装待发</small></div></section>
+ <section class="player hud"><img src="assets/traveler.png" alt=""><div><span id="blood">气血 32/32</span>　<span class="gold">♢ 3</span><div class="bar"><i></i></div><small>整装待发</small></div></section>
  <div class="pouch"><img class="fabric" src="assets/bag.png" alt="旧布囊"><div id="grid"></div></div><canvas id="thread" width="1920" height="1080"></canvas>
  <header class="hud">
-  <h1><img src="assets/title.png" alt="缝囊"></h1>
+  <h1><img src="assets/title.png" alt="缝囊"></h1><div id="books"></div>
   <div class="journey"><span id="encounter"></span><span class="rule"></span><span id="round"></span></div>
   <div class="row supplies"><button id="book">战报</button><span class="rule"></span><button id="full">全屏</button><span class="rule"></span></div>
  </header>
@@ -30,19 +30,29 @@
  </button>
  <footer class="hud"><span><svg viewBox="0 0 32 32"><path d="M2 31L23 4Q29 -2 31 3Q33 6 28 10Z M24 8L28 4" fill="none" stroke="currentColor" stroke-width="2"/></svg><b id="count"></b></span><span><svg viewBox="0 0 32 32"><path fill="currentColor" d="M30 1L28 10L13 23L9 19L22 4Z M6 15L17 26L15 28L10 24L4 31L1 28L8 21L4 17Z"/></svg><b id="damage"></b></span><span><svg viewBox="0 0 32 32"><path fill="#bf4830" d="M14 31Q0 28 6 12Q7 19 11 18Q9 11 18 1Q16 10 23 15L26 10Q33 26 19 31Q25 23 17 17Q18 22 14 24Q12 23 12 21Q9 26 14 31"/></svg><b id="fire"></b></span><button id="cast"><b>松手出招</b></button></footer>
  <div id="guide"></div>
+ <div id="tools" hidden>
+  <div class="spools"><span id="budget"></span><div id="ticks"></div></div>
+  <div class="controls"><button id="newLine" title="点选相邻物品时另起一针">另起针</button><button id="undo">撤一线</button><button id="clear">清空</button></div>
+ </div>
  <div id="info" hidden></div>
- <section id="result" hidden><div><small>荒山古祠　·　鹿面山君</small><h2></h2><p></p><button id="again">再战一场</button><button id="report">查看战报</button></div></section>
+ <section id="result" hidden><div><small>荒山古祠　·　鹿面山君</small><h2></h2><p></p><p id="spoils"></p><button id="again">再走一程</button><button id="report">查看战报</button></div></section>
+ <section id="roadPanel" hidden></section>
 </main>
 <aside id="options" hidden><button id="close" aria-label="关闭">×</button>
  <div id="help"><h2>战斗手册</h2>
- <p>战前可拖动物品，或依次点两格交换。开战后锁定阵型。</p>
- <p>从一件物品按住划向上下左右的邻居，最多四件。退回上一格可拆线，拖出格子松手取消。也可依次点选，再点「出招」。</p>
- <p>每回合出手一次。先结算你的物品，再由山君出招。护甲只挡本回合伤害。若你存活，灼烧按层数扣除山君气血，随后减少一层。</p>
- <p>山君依次使用踏祟、引魂铃。纸签显示下一招。悬停物品可看搭配。</p>
- <button id="restart">重新布阵</button><button id="speed">动画 ×1</button></div>
+ <p>四战夜行。胜后回血 3，葫芦补 1 次，普通战拾遗三选一，精英战四选一。首战和精英战拾遗后各习一卷绣谱，悬停顶部绣谱可查效果。整囊时右键收起物品，点击行囊中的名字放回。试针不消耗资源。</p><p>战前可拖动物品，或依次点两格交换。开战后锁定阵型。</p>
+ <p>每回合补 4 针，余线最多存 2 针（藏针法为 3 针），每回合最多返 2 针。第二条线起针 1 点，其余起针 2 点，续线 1 点。上下左右相连，每格每回合限用一次。</p>
+ <p>每局两枚底纹固定在格子左下角，亮起即生效。攻击指有直接伤害的物品，兵器包括剑、刀、剪刀、破阵锥、银针、人骨簪。防具有绣衣、纸人、护心镜、线轴、焦骨、顶针、龟甲、铜甲片。黄符与赤焰符属于符咒。血玉献血无视护甲，致命时无法出手。结字表示受到相邻联动，悬停可看效果。相邻只算上下左右，无需连到提供加成的物品。</p>
+ <p>每回合重绣三纹。金返 1 针（先付后返），血加 4 伤害，护加 3 护甲。血、护优先落在上回合未用的物品。</p>
+ <p>从未用物品拖动可另起一线。松手留线，拖动末端可续接，往回划拆针，拖出格外松手取消这次拖动。</p>
+ <p>点选相邻物品会续接，点不相邻的物品会另起一线。也可以先点「另起针」。右键或 Z 撤一线，Esc 清空。</p>
+ <p>点击「确认出招」才会按顺序结算。白蛾和火石不能跨线加成，纸人只看本线末尾。</p>
+ <p>每回合出手一次。先结算你的物品，再由敌人出招。护甲通常当回合清空，龟甲可保留至多 3 点。若你存活，灼烧按层数扣除敌人气血，随后减少一层。</p>
+ <p>山君依次踏祟、引魂铃、蓄势、鹿角冲撞、引魂铃。蓄势不攻击。引魂铃优先咒黄符邻格和上回合用过的物品，共两件，触发前扣 3 气血，无视护甲。同线前接黄符可解。</p>
+ <button id="restart">重开本局</button><button id="speed">动画 ×1</button></div>
  <div id="history" hidden><h2>山行战报</h2><div id="log"></div></div>
 </aside>
-<script src="data/config.js"></script><script src="src/battle.js"></script>
-<script src="assets/deer-inline.js"></script><script src="src/rig.js"></script><script src="src/attacks.js"></script><script src="src/motion.js"></script><script src="src/silk.js"></script><script src="src/stage.js"></script>
+<script src="data/config.js"></script><script src="src/road.js"></script><script src="src/battle.js"></script>
+<script src="assets/deer-inline.js"></script><script src="src/rig.js"></script><script src="src/attacks.js"></script><script src="src/motion.js"></script><script src="src/silk.js"></script><script src="src/stage.js"></script><script src="src/camp.js"></script><script>start()</script>
 </html>
 
