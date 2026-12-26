@@ -1,3 +1,4 @@
+const newFoes=new Image();newFoes.src='assets/foes.png'
 const atlas=new Image()
 atlas.src='assets/road.png'
 const art05=new Image()
@@ -53,18 +54,23 @@ function start(){
  for(const a of $('#stage').getAnimations({subtree:true}))a.cancel()
  $('#result').hidden=true;$('#log').replaceChildren()
  road=createRoad(CFG);layout=road.layout;lastPick='';recovery=''
- prepare()
+ prepare();journey.show()
 }
 function freshBattle(){
- return {...rules.start(layout),hp:road.hp,uses:road.uses}
+ return {...rules.start(layout),hp:road.hp}
 }
 function prepare(){
  marks.blood[1]='额外伤害 '+(road.learned.includes('rich')?6:4)
  marks.ward[1]='额外护甲 '+(road.learned.includes('rich')?5:3)
  clearLine();phase='prep';foe=road.foes[road.index]
+ const land=({3:'槐下荒井',4:'雾江夜渡',1:'槐下荒井',0:'雾江夜渡'})[foe.sprite]||'temple'
+ const backdrop=$('.scene img')
+ if(backdrop.dataset.land!==land){
+  backdrop.dataset.land=land;backdrop.src='assets/'+land+'.png';backdrop.alt=land==='temple'?'深山祭庙':land
+ }
  rules=createBattle(road.config());state=freshBattle()
  $('.enemy strong').textContent=foe.name
- $('#stage').classList.toggle('minor',road.index!==3)
+ $('#stage').classList.toggle('minor',foe.sprite!==6)
  place();vitals(state,road.bonus);intent();render()
 }
 function practice(){
@@ -84,7 +90,7 @@ function putBack(id){
  layout[i]=id;road.bag.splice(road.bag.indexOf(id),1);prepare()
 }
 function endBattle(){
- if(!state.hp||road.index===3){
+ if(!state.hp||road.index===6){
   phase='end';$('#result').hidden=false
   $('#result small').textContent='荒山夜行　·　'+foe.name
   $('#result h2').textContent=state.hp?'山君伏诛':'红线已断'
@@ -94,16 +100,16 @@ function endBattle(){
   return
  }
  phase='loot';offers=road.collect(state)
- recovery='气血 '+state.hp+' → '+road.hp+'　葫芦 '+state.uses+' → '+road.uses
+ recovery='气血 '+state.hp+' → '+road.hp+'　铜钱 +'+road.gain
  note(foe.name+'已伏。'+recovery)
- state.hp=road.hp;state.uses=road.uses;state.burn=0;vitals(state);render()
+ state.hp=road.hp;state.burn=0;vitals(state);render()
 }
 function choose(id){
  if(phase!=='loot')return
  road.advance(id)
- lastPick=id?'新得 · '+road.gear[id].name:'放弃拾取'
+ lastPick=id?'新得 · '+road.gear[id].name:'放弃拾取 · +10 钱'
  note(lastPick)
- if(road.index===2){prepare();return}
+ if(![1,3].includes(road.index)){journey.show();return}
  prepare()
  phase='study';offers=road.study();render()
 }
@@ -111,8 +117,7 @@ function learn(id){
  if(phase!=='study'||!offers.includes(id))return
  road.learned.push(id)
  note('习得《'+road.books[id].name+'》 · '+road.books[id].tip)
- prepare()
- if(road.index===3){phase='rest';render()}
+ journey.show()
 }
 function bookBar(){
  const bar=$('#books')
@@ -137,8 +142,8 @@ function showCamp(){
  if(panel.hidden)return
  const study=phase==='study',loot=phase==='loot',rest=phase==='rest',trial=phase==='trial'
  const heading=study?'习 绣 谱':loot?'拾 遗':rest?'古 祠 休 整':trial?'试 针':'整 囊'
- const desc=study?'第 '+(road.learned.length+1)+' 卷　·　择一习得，本局持续生效':loot?foe.name+'已伏　'+recovery:rest?'山君在前，择一休整。当前气血 '+road.hp+' / 32':trial?'不消耗气血与葫芦。无绣纹、无敌人行动。':(lastPick||'荒山夜行')+'　·　'+['山径','纸坊','绣庄 · 精英','古祠 · 首领'][road.index]
- panel.innerHTML='<div class="steps">'+road.foes.map((f,k)=>'<span class="'+(k===road.index?'here':k<road.index?'past':'')+'">'+(k<road.index?'✓ ':'')+f.name+'</span>').join('<i></i>')+'</div><h2>'+heading+'</h2><div class="desc">'+desc+'</div>'
+ const desc=study?'第 '+(road.learned.length+1)+' 卷　·　择一习得，本局持续生效':loot?foe.name+'已伏　'+recovery:rest?'山君在前，择一休整。当前气血 '+road.hp+' / 32':trial?'不消耗气血与葫芦。无绣纹、无敌人行动。':(lastPick||'荒山夜行')+'　·　'+(foe.elite?'精英':road.index===6?'首领':'妖祟')+' · 铜钱 '+road.coins
+ panel.innerHTML='<div class="steps">'+road.foes.map((f,k)=>'<span class="'+(k===road.index?'here':k<road.index?'past':'')+'">'+(k<road.index?'✓ ':'')+(k>road.index&&k<6?'第'+(k+1)+'战':f.name)+'</span>').join('<i></i>')+'</div><h2>'+heading+'</h2><div class="desc">'+desc+'</div>'
  function option(id,title,tip,fn){
   const b=document.createElement('button');b.className='choice'
   b.innerHTML='<span><b>'+title+'</b><small>'+tip+'</small></span><em>›</em>'
@@ -154,18 +159,23 @@ function showCamp(){
   }
  }else if(loot){
   for(const id of offers)option(id,road.gear[id].name+'　<small class="school">'+road.gear[id].school+'</small>',road.gear[id].tip,()=>choose(id))
-  button('放弃拾取',()=>choose(null))
+  button('免费重抽 · 余 '+road.rerolls+' 次',()=>{
+   if(phase!=='loot')return
+   const next=road.reroll()
+   if(!next)return
+   offers=next
+   note('拾遗重抽 · 本局剩余 '+road.rerolls+' 次')
+   render()
+  },'testBtn reroll')
+  panel.lastElementChild.disabled=!road.rerolls
+  button('放弃拾取 · +10 钱',()=>choose(null))
  }else if(rest){
-  for(const [id,label,tip] of [['gourd','歇息','回复 12 点气血，最多回到 32 点。'],['coin','磨砺','铜钱剑的伤害从 5 提升至 7。'],['seal','祈福','与山君交锋时，每回合获得 1 点护甲。']]){
-   option(id,label,tip,()=>{road.restAtShrine(label);note('古祠休整 · '+label);lastPick+='　'+label;prepare()})
+  for(const [id,label,tip] of [['gourd','歇息','回复 '+CFG.recovery.shrine+' 点气血，最多回到 32 点。'],['coin','磨砺','铜钱剑的伤害从 5 提升至 7。'],['seal','祈福','与山君交锋时，每回合获得 1 点护甲。']]){
+   if(label==='磨砺'&&road.gear.coin.damage>=7)continue
+   option(id,label,tip,()=>{road.restAtShrine(label);note('古祠休整 · '+label);lastPick=label;journey.show()})
   }
  }else{
-  const text=trial?'第二线起针只需 1 针，其余起针 2 针。续线 1 针。':[
-   '阴风两次后索命。先试着将绣衣与纸人连在一起。',
-   '招魂会咒住两件物品。在它前面接黄符可解咒。',
-   '缠线使下回合首次起针多耗 1 点。蓄势后穿心。',
-   '引魂铃带来两道咒。留意蓄势后的鹿角冲撞。'
-  ][road.index]
+  const text=trial?'第二线起针只需 1 针，其余起针 2 针。续线 1 针。':foe.tip
   const box=document.createElement('div');box.className='scout'
   box.innerHTML='<b>'+foe.name+'　·　气血 '+foe.hp+'</b><p>'+foe.moves.map(m=>m.name+(m.power?' '+m.power:'')).join('　›　')+'</p>'+text
   panel.append(box)

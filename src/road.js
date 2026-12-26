@@ -46,32 +46,84 @@ function createRoad(base,random=Math.random){
   ['rich','锦上添花','通用','血纹伤害和护纹护甲各增加 2 点。']
  ].forEach(([id,name,school,tip],i)=>books[id]={name,school,tip,sprite:i+15})
  const hit=(name,power,id='attack')=>({name,power,id})
- const foes=[
+ const enemies=[
   {name:'游魂',hp:42,moves:[hit('阴风',10),hit('阴风',10),hit('索命',15)]},
-  {name:'纸扎童子',hp:58,moves:[hit('纸刃',13),hit('招魂',10,'bell')]},
-  {name:'缝尸婆',hp:85,moves:[hit('挥剪',16),{...hit('缠线',12),tangle:true},hit('蓄势',0,'charge'),hit('穿心',25,'heavy')]},
-  base.boss
+  {name:'纸扎童子',hp:60,moves:[hit('纸刃',13),hit('招魂',10,'bell')]},
+  {name:'缝尸婆',hp:90,moves:[hit('挥剪',16),{...hit('缠线',13),tangle:true},hit('蓄势',0,'charge'),hit('穿心',26,'heavy')]},
+  {name:'饿鬼',hp:70,growth:3,moves:[hit('吞食',8)]},
+  {name:'提灯寻人',hp:74,moves:[hit('探路',12),{...hit('照魂',9),light:true},hit('灯灭',17)]},
+  {name:'纸嫁娘',hp:88,moves:[hit('红盖头',15),{...hit('牵姻缘',11),pair:true},hit('蓄势',0,'charge'),hit('迎亲',25,'heavy')]},
+  {...base.boss}
  ]
+ const tips=['阴风两次后索命。绣衣与纸人收针可护身。','招魂咒住两件物品，在它前面接黄符可解咒。','缠线使下回合首次起针多耗 1 点。蓄势后穿心。','','照魂标记一行或一列。每触发一件被照物品，先失去 1 气血。','牵姻缘以黑线系住两物，只用其中一件时额外失去 5 气血。','引魂铃带来两道咒。留意蓄势后的鹿角冲撞。']
+ enemies.forEach((f,i)=>Object.assign(f,{sprite:i,tip:tips[i],elite:i===2||i===5}))
+ // Keep the move flags when applying the later encounter's stats.
+ const late={
+  2:{hp:102,power:[18,14,0,28]},
+  3:{hp:78,power:[9],growth:3},
+  4:{hp:80,power:[13,10,18]},
+  5:{hp:98,power:[17,13,0,27]}
+ }
+ function foeAt(sprite,index){
+  const f=enemies[sprite],variant=index>=4&&late[sprite]
+  const tuned=variant?{...f,hp:variant.hp,moves:f.moves.map((m,j)=>({...m,power:variant.power[j]}))}:{...f}
+  if(f.growth){
+   tuned.growth=variant?variant.growth:f.growth
+   tuned.tip='每次攻击后，吞食伤害永久增加 '+tuned.growth+' 点。'
+  }
+  return tuned
+ }
+ const foes=enemies.map((f,i)=>foeAt(i,i))
  const bases={},squares=Array.from({length:16},(_,i)=>i)
  const types=['bird','turtle','tiger','dragon','lotus']
  const pick=arr=>arr.splice(Math.floor(random()*arr.length),1)[0]
  for(let k=0;k<2;k++)bases[pick(squares)]=pick(types)
- const run={books,learned:[],bases,index:0,hp:base.hp,uses:base.flaskUses,layout:initial,bag:[],turns:0,gear,foes,bonus:0,rest:'',picked:[]}
+ const run={trail:[0],rerolls:2,coins:15,gain:0,books,learned:[],bases,index:0,hp:base.hp,layout:initial,bag:[],turns:0,gear,foes,bonus:0,rest:'',picked:[]}
  function config(){return {...base,layout:initial,gear,bases:run.bases,boss:foes[run.index],learned:[...run.learned],bonus:run.bonus}}
+ let pending=null
  function collect(state){
-  run.hp=Math.min(base.hp,state.hp+3)
-  run.uses=Math.min(base.flaskUses,state.uses+1)
-  const pool=Object.keys(gear).filter(id=>!Object.values(initial).includes(id)&&!run.bag.includes(id))
+  const elite=foes[run.index].elite
+  run.hp=Math.min(base.hp,state.hp+(elite?base.recovery.elite:base.recovery.battle))
+  run.gain=(elite?24:12)+Math.floor(random()*7)
+  run.coins+=run.gain
+  pending=loot([])
+  return pending
+ }
+ function reroll(){
+  if(!pending||!run.rerolls)return null
+  run.rerolls--
+  pending=loot(pending)
+  return pending
+ }
+ function loot(previous){
+  const held=[...Object.values(initial),...run.bag]
+  const eligible=Object.keys(gear).filter(id=>!held.includes(id)&&(id!=='herb'||held.includes('jade')))
+  const elite=foes[run.index].elite,count=elite?4:3
+  const options=eligible.filter(id=>!previous.includes(id))
+  const repeats=eligible.filter(id=>previous.includes(id))
+  while(options.length<count&&repeats.length)options.push(pick(repeats))
   const focus=run.learned.map(id=>books[id].school).filter(x=>x!=='通用')
   const owned=run.picked.map(id=>gear[id].school)
-  const options=pool.filter(id=>id!=='herb'||run.picked.includes('jade'))
   const related=school=>options.filter(id=>school.includes(gear[id].school)||(id==='blaze'&&school.includes('镇邪')))
   const preferred=related(focus)
-  return offer(options,run.index?(preferred.length?preferred:related(owned.length?owned:['护身','镇邪'])):[],run.index===2?4:3)
+  const main=preferred.length?preferred:related(owned.length?owned:['护身','镇邪'])
+  if(!elite)return offer(options,run.index?main:[],count)
+  const totals={}
+  for(const id of held){
+   const school=gear[id].school
+   if(school&&school!=='通用')totals[school]=(totals[school]||0)+1
+  }
+  const max=Math.max(...Object.values(totals))
+  const dominant=options.filter(id=>totals[gear[id].school]===max)
+  // Reserve the sole dominant candidate if another scroll match exists.
+  const first=dominant.length===1?main.filter(id=>id!==dominant[0]):main
+  return offer(options,first.length?first:main,count,dominant)
  }
- function offer(pool,matching,count){
+ function offer(pool,matching,count,secondary=[]){
   const choices=[]
   if(matching.length)choices.push(pool.splice(pool.indexOf(pick(matching)),1)[0])
+  const extra=secondary.filter(id=>pool.includes(id))
+  if(extra.length)choices.push(pool.splice(pool.indexOf(pick(extra)),1)[0])
   while(choices.length<count)choices.push(pick(pool))
   const result=[]
   while(choices.length)result.push(pick(choices))
@@ -90,22 +142,37 @@ function createRoad(base,random=Math.random){
   const related=viable.filter(id=>focus.includes(books[id].school))
   return offer(viable,related.length?related:viable.filter(id=>['patch','iron','twin','turn','cleanse'].includes(id)),3)
  }
+ // Branches change encounter order without skipping enemies.
+ function select(sprite){
+  const i=run.index,j=foes.findIndex(f=>f.sprite===sprite)
+  if(j!==i&&!((i===2&&j===5)||(i===3&&j===4)))throw Error('该路线不可达')
+  if(j===i)return
+  foes[j]=foeAt(foes[i].sprite,j)
+  foes[i]=foeAt(sprite,i)
+ }
+ function acquire(id){
+  if(!gear[id]||Object.values(initial).includes(id)||run.bag.includes(id))return false
+  const open=Array.from({length:16},(_,i)=>i).filter(i=>!initial[i])
+  const weight=i=>[i-4,i+4,i%4?i-1:-1,i%4<3?i+1:-1].filter(k=>initial[k]).length
+  if(!open.length)run.bag.push(id)
+  else initial[open.sort((a,b)=>weight(b)-weight(a))[0]]=id
+  run.picked.push(id)
+  return true
+ }
  function advance(id){
-  if(id){
-   const open=Array.from({length:16},(_,i)=>i).filter(i=>!initial[i])
-   const weight=i=>[i-4,i+4,i%4?i-1:-1,i%4<3?i+1:-1].filter(k=>initial[k]).length
-   initial[open.sort((a,b)=>weight(b)-weight(a))[0]]=id
-   run.picked.push(id)
-  }
+  pending=null
+  if(!id)run.coins+=10
+  else acquire(id)
   run.index++
  }
  function rest(kind){
   if(run.rest)return
   run.rest=kind
-  if(kind==='歇息')run.hp=Math.min(base.hp,run.hp+12)
-  if(kind==='磨砺')gear.coin={...gear.coin,damage:7,tip:'已磨砺，造成 7 点伤害。'}
+  if(kind==='歇息')run.hp=Math.min(base.hp,run.hp+base.recovery.shrine)
+  if(kind==='磨砺')sharpen()
   if(kind==='祈福')run.bonus=1
  }
- return Object.assign(run,{config,collect,study,advance,restAtShrine:rest})
+ function sharpen(){gear.coin={...gear.coin,damage:7,tip:'已磨砺，造成 7 点伤害。'}}
+ return Object.assign(run,{foeAt,sharpen,acquire,select,config,collect,reroll,study,advance,restAtShrine:rest})
 }
 if(typeof module!=='undefined')module.exports=createRoad

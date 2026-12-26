@@ -59,3 +59,15 @@
 #roadPanel.four .choice small{font-size:1.05cqw}
 #stage.camp #guide{width:44%;left:7%}
 #spoils{max-width:56cqw}
+
+#stage[hidden]{display:none}
+#bonds{position:absolute;top:16%;left:11%;width:78%;height:78%;pointer-events:none}
+#bond{stroke:#0c080d;stroke-width:5;stroke-dasharray:12 2;filter:drop-shadow(0 0 2px #f5b4c6)}
+.slot.lamp{box-shadow:inset 0 0 2.4cqw #ffad23c9;outline:.17cqw solid #ffc658}
+.slot.bound{outline:.22cqw dashed #eab0ca;box-shadow:inset 0 0 1.4cqw #100112}
+.steps{font-size:1.06cqw}.steps i{width:.68cqw}
+.pocket{font-size:1.07cqw;max-height:5.6cqw;overflow:auto}
+#options{z-index:9}
+
+#roadPanel .reroll{left:12.3cqw;right:auto;font-size:1.21cqw;padding:.49cqw .9cqw}
+#roadPanel .reroll:disabled{filter:grayscale(1);opacity:.6;cursor:default}

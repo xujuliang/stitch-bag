@@ -7,12 +7,13 @@ const got=[]
 for(let k=0;k<3;k++){
  const options=a.collect({hp:19,uses:0})
  assert.equal(new Set(options).size,k===2?4:3)
- assert.equal(a.hp,22);assert.equal(a.uses,1)
+ assert.equal(a.hp,k===2?23:21);assert.equal(battle(a.config()).start().uses,2)
  for(const x of options)assert(!Object.values(a.layout).includes(x))
  got.push(options[0]);a.advance(options[0])
  assert.equal(Object.keys(a.layout).length,7+k)
 }
-assert.equal(a.config().boss.hp,115)
+assert.equal(a.config().boss.hp,70)
+assert.equal(a.foes[6].hp,135)
 a.restAtShrine('歇息');assert.equal(a.hp,32)
 a.restAtShrine('磨砺');assert.equal(a.gear.coin.damage,5)
 const b=createRoad(base);b.restAtShrine('磨砺')

@@ -55,6 +55,14 @@ const playScene=(()=>{
   air.clearRect(0,0,1254,1254)
   mist(air,200+sin(t*.26)*220,405,1230,395,.52)
   mist(air,540+sin(t*.34)*210,811,1400,360,.48)
+  if(temple.dataset.land!=='temple'){
+   const dock=temple.dataset.land==='雾江夜渡'
+   glow(air,dock?1100:1128,dock?260:205,128,'#ffb567',.15+.045*sin(t*3))
+   if(dock)for(let i=0;i<17;i++){
+    glow(air,1022+sin(i*3+t)*7,514+i*12,17,'#ffc67a',.15+.11*sin(t*2+i),.08)
+   }
+   return
+  }
   lamp(t,918,405,76,145,0,1.79);lamp(t,1141,248,116,191,1.72,1.51)
   smoke(air,1152,732,t,.95);smoke(air,1167,724,t+3,.81)
   for(let i=0;i<22;i++){
@@ -89,18 +97,22 @@ const playScene=(()=>{
    const lift=clamp((atk-.23)*4)*clamp((moves.impact-atk)*9)
    glow(body,490,1062,536,'#050706',.92,.081)
    for(const x of [113,367,509,844])glow(body,x,1062,122,'#060705',x<400?1:1-lift,.19)
-   if(road.index===3)rig(body,t,atk,hit,bell?d:10)
+   if(foe.sprite===6)rig(body,t,atk,hit,bell?d:10)
    else if(atlas.naturalWidth){
-    const j=road.index,w=[590,542,663][j],h=w*700/512
+    const j=foe.sprite,w=[590,542,663,445,412,423][j],h=w*(j<3?700:1024)/512
     const rush=Math.exp(-Math.pow((fall+.03)*6,2))
     body.save()
-    const x=[575,563,550][j],y=[1098,1110,1098][j]
+    const x=[575,563,550,572,573,560][j],y=[1098,1110,1098,1105,1105,1105][j]
     if(j)glow(body,x,y-8,w*.58,'#090604',.94,.10)
     else mist(body,x+42*sin(t*.7),y-62,590,111,.52)
     body.translate(x+105*rush-36*Math.sin(Math.min(1,hit*2)*Math.PI),y+(j?0:-32+18*sin(t*2)))
     body.rotate(.11*rush+.016*sin(t*1.7))
     body.scale(1,1+.009*sin(2.5*t))
-    body.drawImage(atlas,j*512,0,512,703,-w/2,-h,w,h)
+    if(j<3)body.drawImage(atlas,j*512,0,512,703,-w/2,-h,w,h)
+    else if(newFoes.naturalWidth){
+     body.drawImage(newFoes,(j-3)*512,0,512,1024,-w/2,-h,w,h)
+     if(j===4)glow(body,w*.31,-h*.55,122,'#fa8730',.34+.1*sin(t*5),1)
+    }
     body.restore()
    }
    if(bell)moves.toll(d)
@@ -119,19 +131,19 @@ const playScene=(()=>{
    }
   }
   if(environment){
-   front.save();front.clip(new Path2D('M0 918 L21 909 97 916 154 923 171 948 185 981 244 989 277 1031 286 1065 335 1094 329 1195 0 1210Z'));front.drawImage(temple,0,0);front.restore()
+   if(temple.dataset.land==='temple'&&temple.naturalWidth){front.save();front.clip(new Path2D('M0 918 L21 909 97 916 154 923 171 948 185 981 244 989 277 1031 286 1065 335 1094 329 1195 0 1210Z'));front.drawImage(temple,0,0);front.restore()}
    mist(front,506+sin(t*.46)*407,945+28*sin(t*.8),1290,250,.35)
   }
   if(fall>=0&&!impact&&mode&&mode!=='hit'&&mode!=='guard'){impact=true;callback?.(false)}
   if(mode&&d>({attack:2.15,both:3.15,bell:2.24,hit:1.26,guard:.75})[mode]){mode='';callback?.(true)}
  }
  function tick(now){
-  if(!paused&&now-last>=1000/60-1){
+  if(window.sceneReady&&!paused&&phase!=='map'&&phase!=='visit'&&now-last>=1000/60-1){
    time+=rate*Math.min(.075,(now-last)/1000);last=now;silkFrame(time);draw(time)
   }
   requestAnimationFrame(tick)
  }
- Promise.all([temple.decode(),idle.decode(),moves.ready]).then(()=>{rig=makeRig(idle);requestAnimationFrame(tick)})
+ Promise.all([temple.decode().catch(()=>{}),idle.decode(),moves.ready]).then(()=>{rig=makeRig(idle);requestAnimationFrame(tick)})
  return {
   speed(n){rate=n},
   get time(){return time},

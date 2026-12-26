@@ -2,15 +2,15 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缝囊 V2 0.5 · 荒山夜行</title>
+<title>缝囊 V2 0.7.2 · 荒山夜行</title>
 <link rel="stylesheet" href="src/stage.css"><link rel="stylesheet" href="src/camp.css">
 <svg width="0" height="0" style="position:absolute"><filter id="edge"><feTurbulence type="fractalNoise" baseFrequency=".38" numOctaves="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.1" xChannelSelector="R" yChannelSelector="G"/></filter></svg><main id="stage">
  <div class="scene"><img src="assets/temple.png" alt="深山祭庙"><canvas id="air"></canvas></div>
  <div class="monster"><canvas id="beast" aria-label="鹿面山君"></canvas></div><canvas id="foreground"></canvas>
- <section class="enemy hud"><strong>鹿面山君</strong><div class="row"><div class="bar"><i id="life"></i><span id="hp">115/115</span></div><b class="intent">踏祟 21</b></div><div id="omen"></div><div id="burn"></div></section>
+ <section class="enemy hud"><strong>鹿面山君</strong><div class="row"><div class="bar"><i id="life"></i><span id="hp">135/135</span></div><b class="intent">踏祟 22</b></div><div id="omen"></div><div id="burn"></div></section>
  <div id="hit"></div>
  <section class="player hud"><img src="assets/traveler.png" alt=""><div><span id="blood">气血 32/32</span>　<span class="gold">♢ 3</span><div class="bar"><i></i></div><small>整装待发</small></div></section>
- <div class="pouch"><img class="fabric" src="assets/bag.png" alt="旧布囊"><div id="grid"></div></div><canvas id="thread" width="1920" height="1080"></canvas>
+ <div class="pouch"><img class="fabric" src="assets/bag.png" alt="旧布囊"><div id="grid"></div><svg id="bonds" viewBox="0 0 400 400"><path id="bond"/></svg></div><canvas id="thread" width="1920" height="1080"></canvas>
  <header class="hud">
   <h1><img src="assets/title.png" alt="缝囊"></h1><div id="books"></div>
   <div class="journey"><span id="encounter"></span><span class="rule"></span><span id="round"></span></div>
@@ -40,8 +40,8 @@
 </main>
 <aside id="options" hidden><button id="close" aria-label="关闭">×</button>
  <div id="help"><h2>战斗手册</h2>
- <p>四战夜行。胜后回血 3，葫芦补 1 次，普通战拾遗三选一，精英战四选一。首战和精英战拾遗后各习一卷绣谱，悬停顶部绣谱可查效果。整囊时右键收起物品，点击行囊中的名字放回。试针不消耗资源。</p><p>战前可拖动物品，或依次点两格交换。开战后锁定阵型。</p>
- <p>每回合补 4 针，余线最多存 2 针（藏针法为 3 针），每回合最多返 2 针。第二条线起针 1 点，其余起针 2 点，续线 1 点。上下左右相连，每格每回合限用一次。</p>
+ <p>第二战与第五战后择路。第五战的妖祟、第六战的精英更强。货郎处选中物品再确认购买，换货只替换未售物品。井边可献血取物、投钱回血或离去。若先前已访井，后段改为松间亭休整。</p><p>七战夜行。普通战后回血 2，精英战后回血 4。每局拾遗可免费重抽两次，放弃得 10 铜钱。精英奖励优先匹配绣谱与持有最多的流派。每场葫芦重置为 2 次，满血触发也扣次数，普通战拾遗三选一，精英战四选一。第一战和第三战拾遗后各习一卷绣谱，悬停顶部绣谱可查效果。整囊时右键收起物品，点击行囊中的名字放回。试针不消耗资源。</p><p>战前可拖动物品，或依次点两格交换。开战后锁定阵型。</p>
+ <p>灯照物品触发前扣 1 血。黑线两端只用一件时损失 5 血，直接击杀可避免。每回合补 4 针，余线最多存 2 针（藏针法为 3 针），每回合最多返 2 针。第二条线起针 1 点，其余起针 2 点，续线 1 点。上下左右相连，每格每回合限用一次。</p>
  <p>每局两枚底纹固定在格子左下角，亮起即生效。攻击指有直接伤害的物品，兵器包括剑、刀、剪刀、破阵锥、银针、人骨簪。防具有绣衣、纸人、护心镜、线轴、焦骨、顶针、龟甲、铜甲片。黄符与赤焰符属于符咒。血玉献血无视护甲，致命时无法出手。结字表示受到相邻联动，悬停可看效果。相邻只算上下左右，无需连到提供加成的物品。</p>
  <p>每回合重绣三纹。金返 1 针（先付后返），血加 4 伤害，护加 3 护甲。血、护优先落在上回合未用的物品。</p>
  <p>从未用物品拖动可另起一线。松手留线，拖动末端可续接，往回划拆针，拖出格外松手取消这次拖动。</p>
@@ -52,7 +52,40 @@
  <button id="restart">重开本局</button><button id="speed">动画 ×1</button></div>
  <div id="history" hidden><h2>山行战报</h2><div id="log"></div></div>
 </aside>
+<div id="visit" hidden></div><template id="visitView"><link rel="stylesheet" href="encounters/art.css"><main>
+<section id="shop">
+ <div class="scene stall"><i></i></div>
+ <div id="pouch"><div id="goods"></div></div>
+ <div id="tip"></div>
+ <div class="foot"><button id="leave">离开</button><button id="buy">购买</button></div>
+</section>
+<section id="event" hidden>
+ <div class="scene well"><i></i></div>
+ <div id="page"><article><h1>井中人<small>奇<br>遇</small></h1>
+ <p id="story"></p><div id="choices"></div></article></div>
+</section>
+<div class="life"><img src="assets/traveler.png"><div>气血　<span id="hp"></span>/32<div class="meter"><b></b></div></div><img class="gourd" src="assets/items/gourd.png">2/2</div>
+<header><img src="assets/title.png" alt="缝囊"><strong></strong><div><span id="money"></span><button id="log">战报</button><button id="full">全屏</button><button id="menu" aria-label="设置">⚙</button></div></header>
+<div id="toast" role="status" hidden></div>
+
+<dialog><h2></h2><div id="content"></div><button id="back">返回</button></dialog>
+</main></template>
+<div id="travel" hidden></div><template id="atlasView"><link rel="stylesheet" href="journey/map.css"><main id="map">
+ <img class="land" src="assets/mountain.png" alt="雾中山村通往鹿面山君的古祠">
+ <canvas id="weather" width="1672" height="941"></canvas>
+ <canvas id="seams" width="1672" height="941"></canvas>
+ <div id="routes" aria-label="夜行路线"></div>
+ <canvas id="moving" width="1672" height="941"></canvas>
+ <header><img src="assets/title.png" alt="缝囊"><h1>第一幕　荒山夜行</h1><div id="books"></div>
+ <div class="hud"><i class="money"></i><b id="cash"></b><span></span><button id="bag">战报</button><span></span><button id="mapFull" title="切换全屏（F）">全屏</button><span></span>
+ <button id="menu" aria-label="舆图设置" title="手册 · 重开"><svg viewBox="0 0 64 64"><defs><linearGradient id="brass" x2=".4" y2="1"><stop stop-color="#fff0bc"/><stop offset=".55" stop-color="#c59754"/><stop offset="1" stop-color="#e4ba79"/></linearGradient></defs><path fill="url(#brass)" fill-rule="evenodd" stroke="#362415" d="M27 3L37 4 38 10 44 13 49 9 56 16 52 22 55 27 61 28 60 38 54 39 51 44 55 49 48 56 42 52 37 55 36 61 26 60 25 54 20 51 14 55 8 48 12 42 10 37 3 36 4 26 10 25 13 20 9 14 16 8 22 12 26 10Z M24 24L40 25 39 40 23 39Z"/><circle cx="32" cy="32" r="18" fill="none" stroke="#624423" stroke-width="2"/></svg></button></div></header>
+ <footer><img class="hero" src="assets/traveler.png" alt="旅人"><div class="life"><strong id="blood"></strong><div><i></i></div></div>
+<img class="flask" src="assets/items/gourd.png" alt="葫芦">
+ <b id="uses"></b><div class="legend"></div><button id="action" class="red">行囊</button></footer>
+ <div id="hint" role="status" hidden></div>
+<div id="guide"></div></main></template>
 <script src="data/config.js"></script><script src="src/road.js"></script><script src="src/battle.js"></script>
-<script src="assets/deer-inline.js"></script><script src="src/rig.js"></script><script src="src/attacks.js"></script><script src="src/motion.js"></script><script src="src/silk.js"></script><script src="src/stage.js"></script><script src="src/camp.js"></script><script>start()</script>
+<script src="assets/deer-inline.js"></script><script src="src/rig.js"></script><script src="src/attacks.js"></script><script src="src/motion.js"></script><script src="src/silk.js"></script><script src="src/stage.js"></script><script src="src/camp.js"></script><script>const mapRoot=document.getElementById('travel').attachShadow({mode:'open'});mapRoot.append(document.getElementById('atlasView').content.cloneNode(true))</script>
+<script src="journey/mountains.js"></script><script src="journey/thread.js"></script><script src="journey/map.js"></script><script src="encounters/rules.js"></script><script src="encounters/visit.js"></script><script>start();window.sceneReady=true</script>
 </html>
 

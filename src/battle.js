@@ -5,7 +5,10 @@ function createBattle(config){
  const reserve=config.reserve+Number(has('store'))
  const defense=id=>config.gear[id]?.armor||config.gear[id]?.defense
  const start=(layout=config.layout,seed=Math.random()*4294967296>>>0)=>deal({seed,bank:0,carry:0,herbs:2,saved:false,hp:config.hp,enemy:boss.hp,burn:0,uses:config.flaskUses,turn:1},layout)
- const move=s=>boss.moves[(s.turn-1)%boss.moves.length]
+ function move(s){
+  const action=boss.moves[(s.turn-1)%boss.moves.length]
+  return boss.growth?{...action,power:action.power+boss.growth*(s.turn-1)}:action
+ }
  const adjacent=(a,b)=>Math.abs(a%4-b%4)+Math.abs((a>>2)-(b>>2))===1
  const startPrice=(s,n)=>n===1?1:config.startCost+(!n&&s.tangled?1:0)
  const cost=(lines,s={})=>lines.reduce((total,line,n)=>total+startPrice(s,n)+line.length-1,0)
@@ -37,7 +40,19 @@ function createBattle(config){
   }
   for(const key of ['blood','ward'])draw(key,i=>!previous.includes(i))||draw(key)
   draw('gold')
-  return {...s,marks}
+  const action=move(s),occupied=Object.keys(layout).map(Number)
+  const pair=[],lit=[]
+  function choose(arr){s.seed=(Math.imul(1664525,s.seed)+1013904223)>>>0;return arr[Math.floor(s.seed/4294967296*arr.length)]}
+  if(action.pair&&occupied.length>=2){
+   pair.push(choose(occupied));pair.push(choose(occupied.filter(i=>i!==pair[0])))
+  }
+  if(action.light){
+   const bands=Array.from({length:8},(_,k)=>Array.from({length:4},(_,n)=>k<4?k*4+n:k-4+4*n))
+   const count=row=>row.filter(i=>layout[i]).length
+   const many=bands.filter(row=>count(row)>=2)
+   lit.push(...choose(many.length?many:bands.filter(count)))
+  }
+  return {...s,marks,pair,lit}
  }
  const budget=s=>config.thread+s.bank
  function balance(s,lines,layout=config.layout){
@@ -63,7 +78,7 @@ function createBattle(config){
   const next={...s,turn:s.turn+1,tangled:!!action.tangle}
   const used=[],resolved=[],triggers=[]
   let armor=(config.bonus||0)+s.carry,added=0,consumed=0,heal=0,curse=0,purified=0,mirrors=0
-  let paid=0,pierced=0,longLines=0,saveArmor=false
+  let hazard=0,paid=0,pierced=0,longLines=0,saveArmor=false
   const activeBurn=()=>s.burn+added-consumed
   function proc(id){
    if(!has(id)||triggers.includes(id))return false
@@ -90,6 +105,7 @@ function createBattle(config){
     const first=k===0,last=k===path.length-1
     if(k>=2&&i-path[k-1]!==path[k-1]-path[k-2])bends++
     used.push(i);current.push(i)
+    if(s.lit?.includes(i)){hazard++;lose(1);if(!next.hp)break}
     if(mark==='curse'){
      if(clean){purified++;if(proc('cleanse'))hurt(5)}
      else{curse+=Math.min(next.hp,3);lose(3)}
@@ -139,7 +155,7 @@ function createBattle(config){
      if(key==='knife'||key==='coin')ignite(flame)
     }
     if(g.armor)armor+=g.armor+boost+(last?g.finish||0:0)
-    if(g.heal&&next.hp<config.hp){
+    if(g.heal&&(key==='gourd'||next.hp<config.hp)){
      const counter=key==='herb'?'herbs':'uses'
      if(next[counter]&&(key!=='herb'||paid)){
       next[counter]--;restore(g.heal+boost+(link.base==='lotus'?2:0))
@@ -160,6 +176,9 @@ function createBattle(config){
    }
    if(!next.enemy||!next.hp)break
   }
+  if(next.enemy&&next.hp&&s.pair?.filter(i=>used.includes(i)).length===1){
+   hazard+=5;lose(5)
+  }
   next.burn=activeBurn()
   const afterPlayer={...next,turn:s.turn},damage=s.enemy-next.enemy
   const taken=next.enemy&&next.hp?Math.max(0,action.power-armor):0
@@ -175,7 +194,7 @@ function createBattle(config){
   const spent=cost(resolved,s),left=balance(s,resolved,layout),refund=left+spent-budget(s)
   next.bank=Math.min(reserve,left)
   if(next.bank>config.reserve)proc('store')
-  return {spent,curse,purified,refund,resolved,used,damage,heal,armor,added,consumed,paid,pierced,reflected,triggers,afterPlayer,taken,burnDamage,next:deal(next,layout,used),action}
+  return {hazard,spent,curse,purified,refund,resolved,used,damage,heal,armor,added,consumed,paid,pierced,reflected,triggers,afterPlayer,taken,burnDamage,next:deal(next,layout,used),action}
  }
  return {reserve,links,startPrice,start,move,adjacent,cost,plan,budget,balance}
 }

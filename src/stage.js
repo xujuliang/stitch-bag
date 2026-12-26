@@ -31,7 +31,10 @@ function intent(){
   attack:'踏祟伤身 · 下回合引魂铃 '+upcoming.power,bell:'咒物先扣 3 血 · 前接黄符可解',
   charge:'本回合不攻击 · 下回合冲撞 '+upcoming.power,heavy:'重击将至 · 下回合引魂铃 '+upcoming.power
  })[a.id]
- if(road.index!==3)$('#omen').textContent=(state.tangled?'缠线 · 首针 3 点':a.tangle?'下回合首针 3 点':a.id==='bell'?'两道咒 · 前接黄符解咒':'下回合 '+upcoming.name+' '+(upcoming.power||''))
+ if(foe.sprite!==6)$('#omen').textContent=(state.tangled?'缠线 · 首针 3 点':a.tangle?'下回合首针 3 点':a.id==='bell'?'两道咒 · 前接黄符解咒':'下回合 '+upcoming.name+' '+(upcoming.power||''))
+ if(a.light)$('#omen').textContent='照亮一行或一列 · 每件扣 1 血'
+ if(a.pair)$('#omen').textContent='黑线两端只用一件 · 扣 5 血'
+ if(foe.growth)$('#omen').textContent='每击 +'+foe.growth+' · 下回合吞食 '+upcoming.power
  $('.intent').classList.toggle('heavy',a.id==='heavy')
  const icon=a.id==='bell'?'M5 21L9 16Q7 5 15 6V2H18V6Q26 6 24 16L28 21ZM5 23H28V26H5ZM13 28H20Q16 34 13 28':'M1 27Q7 9 18 3L5 26ZM9 29Q15 10 26 3L14 27ZM18 29Q23 14 32 7L22 27Z'
  $('.intent').innerHTML='<svg viewBox="0 0 32 32"><path d="'+icon+'"/></svg><span>'+a.name+'</span><em>'+a.power+'</em>'
@@ -55,6 +58,8 @@ function render(){
  $('#stage').classList.toggle('prep',prep)
  grid.classList.toggle('drawing',drag!==null&&!prep)
  slots.forEach((el,i)=>{
+  el.classList.toggle('lamp',!prep&&state.lit.includes(i))
+  el.classList.toggle('bound',!prep&&state.pair.includes(i))
   const mark=prep?null:state.marks[i]
   if(el.dataset.mark!==(mark||'')){
    el.dataset.mark=mark||''
@@ -64,8 +69,13 @@ function render(){
   el.classList.toggle('next',!!items[i]&&!busy&&!fresh&&remaining>0&&path.length>0&&!path.includes(i)&&rules.adjacent(i,last))
   el.classList.remove('lit')
  })
+ const bond=$('#bond')
+ if(!prep&&state.pair.length===2){
+  const [i,j]=state.pair
+  bond.setAttribute('d','M'+(i%4*100+50)+' '+((i>>2)*100+50)+' L'+(j%4*100+50)+' '+((j>>2)*100+50))
+ }else bond.removeAttribute('d')
  showCamp()
- $('#encounter').textContent='第 '+(road.index+1)+' / 4 场'
+ $('#encounter').textContent='第 '+(road.index+1)+' / 7 场'
  $('#round').textContent=camp()?({prep:'整囊',loot:'拾遗',study:'习谱',rest:'休整',trial:'试针'})[phase]:'第 '+state.turn+' 回合'
  $('#cast').disabled=busy||['loot','study','rest'].includes(phase)||(!prep&&!path.length&&phase!=='trial')||drag!==null
  $('#cast').className=$('#cast').disabled?'':'ready'
@@ -84,7 +94,7 @@ function render(){
  if(prep){
   $('#count').textContent='针线 '+CFG.thread+' 点　·　第二线起针只用 1 点'
   $('#guide').textContent=selected===null?'拖动物品调整位置，或点两格交换。悬停可查看效果。':'点另一格移动或交换，再点原格取消。'
-  castLabel(phase==='prep'?'开战':phase==='loot'?'择一物':'择一项')
+  castLabel(phase==='prep'?(journey.packing?'返回舆图':'开战'):phase==='loot'?'择一物':'择一项')
   if(phase!=='prep'){
    $('#count').textContent=phase==='study'?'绣谱三选一　·　本局生效':phase==='loot'?(offers.length===4?'四':'三')+'选一　·　新物品自动入囊':'古祠休整　·　仅可选择一次'
    $('#guide').textContent='悬停查看布囊中的物品。选择后可重新布阵。'
@@ -97,7 +107,7 @@ function render(){
   const r=preview
   if(r?.refund)$('#budget').textContent+=' 返'+r.refund
   $('#guide').textContent=r?[
-   '护甲 '+r.armor,r.pierced?'耗甲 '+r.pierced:'',r.paid?'献血 '+r.paid:'',r.reflected?'反伤 '+r.reflected:'',r.heal?'回复 '+r.heal:'',r.curse?'咒伤 '+r.curse:'',r.purified?'已解咒':'',
+   '护甲 '+r.armor,r.next.uses<state.uses?'葫芦 −1':'',r.hazard?'妖术 −'+r.hazard:'',r.pierced?'耗甲 '+r.pierced:'',r.paid?'献血 '+r.paid:'',r.reflected?'反伤 '+r.reflected:'',r.heal?'回复 '+r.heal:'',r.curse?'咒伤 '+r.curse:'',r.purified?'已解咒':'',
    !r.next.hp?'此招将败':!r.afterPlayer.enemy?'直接击败':!r.next.enemy?'反击后击败':'承伤 '+r.taken,
    '余血 '+r.next.hp
   ].filter(Boolean).join(' · '):('每回合最多返 2 针　·　血 +'+marks.blood[1].at(-1)+' 伤　护 +'+marks.ward[1].at(-1)+' 甲')
@@ -124,7 +134,7 @@ function finish(){
  const r=preview
  road.turns++
  const log='第 '+state.turn+' 回合　'+r.spent+' 点针线　'+r.resolved.map(row=>row.map(i=>items[i].name).join(' → ')).join(' ／ ')+'。直伤 '+r.damage+'，护甲 '+r.armor+'，回复 '+r.heal+'。'+(!r.afterPlayer.hp?'气血耗尽。':r.afterPlayer.enemy?r.action.name+' 承伤 '+r.taken+'，灼烧伤害 '+r.burnDamage+'。':foe.name+'未能出手。')
- note(log+' 献血 '+r.paid+'，耗甲 '+r.pierced+'，反伤 '+r.reflected+'，存甲 '+r.next.carry+'，耗灼烧 '+r.consumed+'。'+r.triggers.map(id=>'《'+road.books[id].name+'》').join('')+' 返针 '+r.refund+'，存线 '+r.next.bank+'，咒伤 '+r.curse+'，解咒 '+r.purified+'，余血 '+r.next.hp+'。');state=r.next;vitals(state)
+ note(log+(r.next.uses<state.uses?' 葫芦剩余 '+r.next.uses+' 次。':'')+' 妖术扣血 '+r.hazard+'，献血 '+r.paid+'，耗甲 '+r.pierced+'，反伤 '+r.reflected+'，存甲 '+r.next.carry+'，耗灼烧 '+r.consumed+'。'+r.triggers.map(id=>'《'+road.books[id].name+'》').join('')+' 返针 '+r.refund+'，存线 '+r.next.bank+'，咒伤 '+r.curse+'，解咒 '+r.purified+'，余血 '+r.next.hp+'。');state=r.next;vitals(state)
  clearLine()
  if(!state.hp||!state.enemy){
   endBattle()
@@ -155,6 +165,7 @@ function respond(){
 function cast(){
  if(phase==='trial'&&drag===null&&!playScene.paused){prepare();return}
  if(drag!==null||playScene.paused)return
+ if(phase==='prep'&&journey.packing){journey.show();return}
  if(phase==='prep'){
   clearLine();phase='turn';state=freshBattle();intent();note('第 '+(road.index+1)+' 场 · '+foe.name);render();return
  }
@@ -179,7 +190,7 @@ function hint(i){
  if(!el.hidden)el.textContent=[
   items[i]?items[i].name+' · '+items[i].tip:'',
   base?weave[base].join('纹 · ')+(rules.links(layout,i).base?'（已激活）':'（待布阵）'):'',
-  slots[i].dataset.link,phase==='turn'&&state.marks[i]?marks[state.marks[i]].join('纹 · '):''
+  slots[i].dataset.link,phase==='turn'&&state.lit.includes(i)?'照魂 · 使用前失去 1 气血':'',phase==='turn'&&state.pair.includes(i)?'黑线 · 两端只用一件扣 5 血':'',phase==='turn'&&state.marks[i]?marks[state.marks[i]].join('纹 · '):''
  ].filter(Boolean).join('　')
 }
 function warn(text){$('#guide').textContent=text}
@@ -306,6 +317,8 @@ $('#speed').onclick=()=>{rate=rate===1?2:1;playScene.speed(rate);$('#speed').tex
 $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.body.requestFullscreen()
 $('#cast').onclick=cast
 document.onkeydown=e=>{
+ if(phase==='visit'){encounter.key(e);return}
+ if(phase==='map'){journey.key(e);return}
  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
  if(e.key==='Escape'){
   if(!$('#options').hidden)closeMenu()
